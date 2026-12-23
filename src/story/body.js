@@ -4,7 +4,7 @@ const SAY = { food: ['Your stomach has started a podcast.', 'You are now looking
 export { ROUTINE };
 /** o: {needs(), day(), hour(), indoorsHome(), state(), slow(k), yawn(), sfx(n,v), toast(t,o), strip(list|null), story() -> S.f, save()} */
 export function createBodySense(o) {
-  let t = 0, last = {}, calm = 60, yawn = 20; const R = () => { const f = o.f(); if (f.rt?.d !== o.day()) f.rt = { d: o.day(), on: 0 }; return f.rt; };
+  let t = 0, last = {}, calm = 300, yawn = 20; const R = () => { const f = o.f(); if (f.rt?.d !== o.day()) f.rt = { d: o.day(), on: 0 }; return f.rt; };
   return {
     wake() { const r = R(); r.on = 1; r.shower = r.eat = r.wear = r.view = 0; o.save(); },
     did(k) { const r = R(); if (!r.on || r[k]) return; r[k] = 1; o.save(); if (ROUTINE.every(q => r[q[0]])) { r.on = 0; o.f().buzz = o.day(); o.sfx('level', 0.4); o.toast('A proper morning. You feel two centimetres taller and a little faster, all day.', { icon: 'star', tone: 'good', ms: 5500 }); o.strip(null); } },

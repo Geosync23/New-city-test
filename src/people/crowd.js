@@ -157,9 +157,10 @@ diffuseColor.rgb = ppc;`)
     for (const s of slots) { const on = s.used === frame; s.m.visible = on; if (!on && s.p) { s.p.slot = -1; s.p = null; } }
     for (const g of [tiny, ghosts]) { g.g.instanceCount = g.n; g.m.visible = g.n > 0; if (g.n) { g.row.clearUpdateRanges(); g.row.addUpdateRange(0, g.n * 2); g.row.needsUpdate = true; } } for (let r = 0; r * PER < nv; r++) tB.addUpdateRange(r * PER * BW * 4, Math.min(PER, nv - r * PER) * BW * 4); if (nv) tB.needsUpdate = true;
   }
+  const recent = i => (P[i]?.lastDraw ?? -9) > frame - 90;
   const frustumNear = (p, r) => { sph.radius = r; const k = frustum.intersectsSphere(sph); sph.radius = 1.4; return k; };
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   function pick(ray, maxD = 80) { let best = -1, bd = maxD; for (const p of P) { if (!p?.on || p.lastDraw < frame - 1) continue; tmp.set(p.x, p.y + 0.9, p.z); const t = tmp2.copy(tmp).sub(ray.origin).dot(ray.direction); if (t < 0 || t > bd) continue; tmp2.copy(ray.direction).multiplyScalar(t).add(ray.origin).sub(tmp); if (Math.hypot(tmp2.x, tmp2.z) < 0.42 + t * 0.006 && Math.abs(tmp2.y) < 1.05) { best = p.i; bd = t; } } return best; }
-  return { set sees(f) { sees = f; }, group, material: mat, fill: fill.value, person, setLook, set, hide, play, update, pick, counts, setDetail: d => { detail = d; }, list: P, dispose() { group.removeFromParent(); tB.dispose(); tL.dispose(); mat.dispose(); } };
+  return { set sees(f) { sees = f; }, group, material: mat, fill: fill.value, recent, person, setLook, set, hide, play, update, pick, counts, setDetail: d => { detail = d; }, list: P, dispose() { group.removeFromParent(); tB.dispose(); tL.dispose(); mat.dispose(); } };
 }
 void ss; void PROP;

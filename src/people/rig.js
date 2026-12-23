@@ -53,7 +53,7 @@ const L1 = J.shoulderY - J.elbow, L2 = J.elbow - J.wrist, K1 = J.hipY - J.knee, 
 
 /** two-handed props sit between the hands and follow the chest; the others are in the right hand */
 /** hang or stand upright whatever the wrist does: bag broom cup umbrella flowers */
-export const UPRIGHT = new Set([3, 5, 7, 9, 16]);
+export const UPRIGHT = new Set([3, 5, 7, 9, 16, 21]);
 export const TWO_HAND = new Set([1, 2, 4, 8, 12, 17, 20]);
 
 /** body {head,chest,hip} proportions; writes NB*12 floats (person space, inverse bind applied) into out at `at`. Follow with place(). */
