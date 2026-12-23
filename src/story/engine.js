@@ -1,6 +1,6 @@
 // Runs the steps: one goal at a time, any order of events, never stuck. No DOM, no three.js.
 import { createDays } from './days.js';
-import { STEPS, byId, SIDES, TALKS, REPLIES, HINTS, finale } from './script.js';
+import { STEPS, byId, SIDES, TALKS, REPLIES, HINTS, finale, lantern } from './script.js';
 /** host: {say,pick,toast,banner,msg,hint,sfx,wait,direct,release,give,gift,has,earn,ticket,collect,waiting,uniform,summary,credits,shot,music,hour(),day(),place(),goal(o),save(s),stepDone(id),inBuilding(id)} */
 export function createEngine(H, saved) {
   const S = { v: 2, step: STEPS[0].id, f: {}, sides: {}, done: {}, began: {}, ended: {}, day: 1, dayStart: H.simDay?.() ?? 1, ...(saved || {}) }; let roofT = 0, running = false, hint = null, hintT = 0, job = null, talking = false, dead = false, lastSig = '', waitingFor = null;
@@ -25,6 +25,7 @@ export function createEngine(H, saved) {
     async start() { goal(); const s = step(); if (s.again && S.began[s.id]) { S.began[s.id] = 0; } await begin(); goal(); },
     async tick(dt) {
       if (dead) return; if (hint) { const h = HINTS[hint]; hintT += dt; if (h[2](x) || hintT > 26) { S.f['hint.' + hint] = 1; hint = null; H.hint(null); save(); } else H.hint(hintT > 0.8 ? h : null); }
+      if (S.f.inRoof && !S.f.lantern && !S.f.finale && step().id === 'roof' && !running && !talking && (H.guests?.() ?? 9) < 4 && x.there('concierge')) { running = true; S.f.lantern = 1; await tryRun('lantern', () => lantern(x)); running = false; roofT = 0; }
       if (S.f.inRoof && !S.f.finale && step().id === 'roof' && !running && !talking && ((roofT += dt) > 85 || (H.guests?.() ?? 9) >= (roofT > 30 ? 3 : 4))) { running = true; await tryRun('finale', () => finale(x)); running = false; }
       const s = step(); if (running || talking) { goal(); return; } if (s.arrive && s.day <= x.day && (s.from == null || hr() >= s.from - (s.lead || 0)) && !late(s) && S.began['a.' + s.id] !== H.simDay()) { S.began['a.' + s.id] = H.simDay(); save(); tryRun(s.id + '.arrive', () => s.arrive(x)); } if (s.mid && !late(s) && hr() >= s.midAt && S.began['m.' + s.id] !== H.simDay()) { S.began['m.' + s.id] = H.simDay(); save(); tryRun(s.id + '.mid', () => s.mid(x)); } if (s.bed && (S.f.wokeAtBed || (H.simDay() > S.dayStart && x.hour > 5 && x.hour < 14))) { S.f.wokeAtBed = 0; S.day = s.day + 1; S.dayStart = H.simDay(); } const ok = s.day <= x.day && s.done(x), sk = !ok && s.day <= x.day && s.skip?.(x);
       if (ok || sk) { running = true; S.done[s.id] = ok ? 1 : 2; if (ok) H.stepDone(s.id); if (s.end && !S.ended[s.id]) { S.ended[s.id] = 1; if (ok || ['shift', 'show'].includes(s.id)) await tryRun(s.id + '.end', () => s.end(x)); } advance(s.i + 1); goal(); running = false; begin().then(goal); }

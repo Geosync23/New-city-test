@@ -86,7 +86,7 @@ export class Player {
   }
   do_talkEnd(a) { const q = this.person(a); if (q && q.q[0]?.[1] === 'withYou') q.q[0][3] = 1; }
   do_invite({ place, hour, min, ...a }) { const sim = this.sim, S = sim.S, q = this.person(a); if (!q) return no('Nobody there'); const lv = Math.max(this.p.friends[q.id] || 0, q.key ? .3 : 0); if (lv < .12) return no(`${q.short || q.name} hardly knows you yet`); const at = this.place(place || 'cafe'); if (!at) return no('Where should that be?'); const m = min ?? (hour != null ? hour * 60 : sim.min + 10); let t0 = S.t - sim.min + m; if (t0 < S.t - 60) t0 += 1440; return this.guest(q, at, Math.max(S.t, t0), 200, { why: 'You invited them' }); }
-  do_direct({ to, act, min = 240, doing, why, ...a }) { const q = this.person(a); if (!q) return no('Nobody there'); return this.guest(q, typeof to === 'string' ? this.place(to) : to, this.sim.S.t, min, { act: act != null ? A[act] ?? act : undefined, doing, why, wait: doing }); }
+  do_direct({ to, act, min = 240, doing, why, fast, ...a }) { const q = this.person(a); if (!q) return no('Nobody there'); return this.guest(q, typeof to === 'string' ? this.place(to) : to, this.sim.S.t, min, { act: act != null ? A[act] ?? act : undefined, doing, why, wait: doing, fast }); }
   guest(q, to, t0, mins, o) { const t = this.target(to); if (!t) return no('Nobody can get there'); if (q.guest?.there) q.guest = null; q.guest = { t0, until: t0 + mins, node: t.node, spot: t.spot, x: t.x, y: t.y, z: t.z, yaw: t.yaw, ...o }; return { ok: true, at: { x: t.x, y: t.y, z: t.z }, min: Math.round(t0 % 1440) }; }
   do_release(a) { const q = this.person(a); if (q?.guest) { q.guest = null; interrupt(this.sim, q); } }
   // shopping
