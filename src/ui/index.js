@@ -69,7 +69,7 @@ export async function createUI(G) {
       void cashT; if (speed == null) spd.hidden = true; else { spd.hidden = false; spd.firstChild.textContent = Math.round(Math.abs(speed)); } marker(dt); tagTick(dt); ui.phone.update(dt);
     },
   };
-  let ly = 0; function layout() { const b = tick.offsetHeight; if (b !== ly) { ly = b; row2.style.top = `calc(${b + 20}px + var(--pt,0px))`; toasts.style.top = `calc(${b + 76}px + var(--pt,0px))`; } }
+  let ly = 0; function layout() { const b = tick.offsetHeight; if (b !== ly) { ly = b; const o = tick.offsetTop; row2.style.top = `${o + b + 11}px`; toasts.style.top = `${o + b + 66}px`; } }
   const dist = () => { const a = G.goal?.at, p = G.player?.pos; if (!a || !p) return ''; const d = Math.hypot(a.x - p.x, a.z - p.z), up = a.y - p.y; return d < 6 && Math.abs(up) > 2.5 ? (up > 0 ? 'upstairs' : 'downstairs') : d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / (d > 40 ? 5 : 1)) * (d > 40 ? 5 : 1) + ' m'; };
   // ---- goal marker
   const mk = h(`<div class="mk"><div class="pin">${icon('pin', 20)}</div><span></span></div>`, marks), v = G.THREE ? new G.THREE.Vector3() : null; let edge = null, mt = 0; mk.style.display = 'none';
