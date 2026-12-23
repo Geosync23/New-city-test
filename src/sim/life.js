@@ -18,7 +18,7 @@ export function travel(sim, p, node, o = {}) {
   const c = sim.city, S = sim.S, q = p.q; if (p.at === 'home' && p.vis === 0) { q.push(['fn', 'leaveHome']); } p.at = 'way';
   const D = c.to(node).d, d = D[p.node]; if (d < 150 || d > 1e8) return 'walk'; const tw = d / p.pace; let best = 'walk', bt = tw * 1.4, how = null; const R = sim.R;
   if (p.age > 18 && p.car >= 0) { const v = S.veh[p.car]; if (v.mode === 'bay' && v.driver < 0) { const cn = c.bays[v.bay].node, dc = c.to(cn).d[p.node]; if (dc < 120) { const b = bayNear(sim, node); if (b >= 0) { const t = dc / p.pace + 25 + (d - dc * .5) / 6 + D[c.bays[b].node] / p.pace; if (t < bt * .95) { best = 'car'; bt = t; how = b; } } } } }
-  if (sim.transit) { const r = sim.transit.plan(p.node, node, p.pace, p.job === 'busdriver'); if (r && r.t < bt * .92) { best = r.kind; bt = r.t; how = r; } }
+  if (sim.transit) { const r = sim.transit.plan(p.node, node, p.pace, p.job === 'busdriver'); if (r && r.t < bt * (r.kind === 'bus' ? 1.12 : .95)) { best = r.kind; bt = r.t; how = r; } }
   if (best === 'walk' && d > 260 && p.money > 120 && !kid(p) && R.chance(o.rush ? .5 : .1)) best = 'cab';
   if (best === 'car') { q.push(['say', 'Walking to the car'], ['node', c.bays[S.veh[p.car].bay].node], ['fn', 'getIn', p.car], ['fn', 'driveBay', p.car, how, node], ['wait', 'arrived', p.car], ['fn', 'getOut']); }
   else if (best === 'bus') q.push(['say', 'Taking the bus'], ['fn', 'toStop', how.a], ['wait', 'busStop', how.a, how.b], ['wait', 'busRide', how.b]); else if (best === 'train') q.push(['say', 'Taking the train'], ['fn', 'toPlatform', how.a, how.b], ['wait', 'platform', how.a, how.b], ['wait', 'trainRide', how.b]);
