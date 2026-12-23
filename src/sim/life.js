@@ -22,13 +22,13 @@ export function travel(sim, p, node, o = {}) {
   if (best === 'walk' && d > 260 && p.money > 120 && !kid(p) && R.chance(o.rush ? .5 : .1)) best = 'cab';
   if (best === 'car') { q.push(['say', 'Walking to the car'], ['node', c.bays[S.veh[p.car].bay].node], ['fn', 'getIn', p.car], ['fn', 'driveBay', p.car, how, node], ['wait', 'arrived', p.car], ['fn', 'getOut']); }
   else if (best === 'bus') q.push(['say', 'Taking the bus'], ['fn', 'toStop', how.a], ['wait', 'busStop', how.a, how.b], ['wait', 'busRide', how.b]); else if (best === 'train') q.push(['say', 'Taking the train'], ['fn', 'toPlatform', how.a, how.b], ['wait', 'platform', how.a, how.b], ['wait', 'trainRide', how.b]);
-  else if (best === 'cab') { const N = c.nodes[p.node], l = c.nearLane(N[0], N[2], N[1]), at = c.lanes[l.lane].c.at(l.s); q.push(['say', 'Hailing a cab'], ['node', c.nearest(at.x + Math.cos(at.yaw) * 4.5, at.z - Math.sin(at.yaw) * 4.5, at.y, 0)], ['wait', 'cab', node], ['wait', 'cabRide', node]); } sim.S.stat['trip_' + best] = (sim.S.stat['trip_' + best] || 0) + 1; return best;
+  else if (best === 'cab') { const N = c.nodes[p.node], l = c.nearLane(N[0], N[2], N[1], 24), at = c.lanes[l.lane].c.at(l.s); q.push(['say', 'Hailing a cab'], ['node', c.nearest(at.x + Math.cos(at.yaw) * 4.5, at.z - Math.sin(at.yaw) * 4.5, at.y, 0)], ['wait', 'cab', node], ['wait', 'cabRide', node]); } sim.S.stat['trip_' + best] = (sim.S.stat['trip_' + best] || 0) + 1; return best;
 }
 FN.leaveHome = (sim, p) => { p.vis = 1; p.asleep = 0; p.anim = A.idle; const n = homeNode(sim, p); if (n >= 0 && !(p.home >= 0 && sim.city.of(p.home, 'bed').length && sim.city.b[p.home].kind === 'house')) { const N = sim.city.nodes[n]; placeAt(sim, p, N[0], N[1], N[2], null, n, sim.city.place[n]); } };
 FN.getIn = (sim, p, v) => { const V = sim.S.veh[v]; if (V.driver >= 0 && V.driver !== p.id) { p.q.length = 0; return; } V.driver = p.id; p.veh = v; p.seatNo = 0; release(sim, p); p.anim = A.drive; p.speed = 0; V.wait = 1; sim.emit({ type: 'carDoor', veh: v, x: p.x, y: p.y, z: p.z }); };
 FN.driveBay = (sim, p, v, bay, node) => { const V = sim.S.veh[v]; if (sim.S.bayBy[bay] >= 0) bay = bayNear(sim, node, 250); if (bay < 0 || !sim.traffic.go(V, { bay })) { V.there = true; } V.wait = 0; say(p, 'Driving'); };
 WAIT.arrived = (sim, p, [v]) => { p.anim = A.drive; const V = sim.S.veh[v]; if (!V.there) return false; V.wait = 1; return true; };
-export function outOf(sim, p, V) { const c = sim.city, B = V.bay >= 0 ? c.bays[V.bay] : null, s = V.kind === 0 || V.kind === 2 ? 1.5 : 1.8, x = V.x + Math.cos(V.yaw) * s, z = V.z - Math.sin(V.yaw) * s, n = B && B.kind === 'kerb' ? B.node : c.nearest(x, z, V.y, 0); p.veh = -1; placeAt(sim, p, x, V.y, z, null, n, 0); p.vis = 1; p.anim = A.idle; }
+export function outOf(sim, p, V) { const c = sim.city, B = V.bay >= 0 ? c.bays[V.bay] : null, s = V.kind === 0 || V.kind === 2 ? 1.5 : 1.8, x = V.x + Math.cos(V.yaw) * s, z = V.z - Math.sin(V.yaw) * s, n = B && B.par ? B.node : c.nearest(x, z, V.y, 0); p.veh = -1; placeAt(sim, p, x, V.y, z, null, n, 0); p.vis = 1; p.anim = A.idle; }
 FN.getOut = (sim, p) => { const V = sim.S.veh[p.veh]; if (!V) return; V.driver = -1; V.wait = 0; outOf(sim, p, V); sim.emit({ type: 'carDoor', veh: V.id, x: p.x, y: p.y, z: p.z }); };
 
 /** go to a building's door and vanish inside (places that are not modelled) or to a spot */
@@ -47,7 +47,7 @@ export function brain(sim, p) {
   const S = sim.S, m = sim.min, R = sim.R, q = p.q, n = p.needs; if (p.guest) { return story(sim, p); }
   if (p.home < 0) return outsider(sim, p); if (p.job === 'traindriver') return;
   const workNode = p.work >= 0 ? sim.doorNode(p.work) : homeNode(sim, p), lead = p.on ? 200 : p.job === 'commuter' ? 120 + estimate(sim, p, sim.transit.stations[0]?.gate ?? workNode) * .7 : estimate(sim, p, workNode) + 4;
-  if (shiftNow(sim, p, lead)) {
+  p.free = 0; if (shiftNow(sim, p, lead)) {
     if (p.at === 'home' && !p.packed) { const h = S.homes[p.hh]; p.packed = 1; if (n.food < .6 && foodIn(h.pantry) > .1) { say(p, 'Having a quick breakfast', 'Work starts soon'); hdo(sim, p, 'table', A.sitEat, 7); q.push(['fn', 'eatHome'], ['fn', 'packLunch']); return; } FN.packLunch(sim, p); }
     if (p.on && n.food < .35 && foodIn(p.bag) > 0 && p.job !== 'traindriver') { say(p, 'Lunch break', 'Brought something from home'); const s = p.vis && p.work >= 0 ? pickFree(sim, p.work, 'break', p) || pickFree(sim, p.work, 'green', p) : null; if (s) q.push(['go', s.i]); q.push(['do', A.sitEat, 7, 0], ['fn', 'lunch']); return; }
     if (p.at !== 'work') { p.at = 'way'; p.job === 'pupil' ? say(p, 'On the way to school', `Lessons start at ${clock(p.shift[0])}`) : say(p, 'On the way to work', `The shift as ${p.jobName} starts at ${clock(p.shift[0])}`); p.rush = m / 60 + 24 * (m / 60 < p.shift[0] - 12) > p.shift[0] - lead / 120 ? 1 : 0; }
@@ -56,11 +56,11 @@ export function brain(sim, p) {
   if (p.on) return clockOut(sim, p); if (p.far) return sim.transit.back(p); p.rush = 0; if (p.at === 'work') p.at = 'way';
   if (p.ticket === S.day && m > 1000 && m < 1230 && m > 1095 - estimate(sim, p, sim.doorNode(sim.kinds.theatre))) { p.going = 1; return sim.theatre.attend(p); }
   if (bedtime(sim, p)) { if (p.at !== 'home') return goHome(sim, p, 'Going home to bed', 'It is late'); return atHome(sim, p, 1); }
-  return leisure(sim, p);
+  p.free = 1; return leisure(sim, p);
 }
 export const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 export const clock = h => { h = (h + 24) % 24; const m = Math.floor((h % 1) * 60 / 5) * 5; return `${Math.floor(h)}:${String(m).padStart(2, '0')}`; };
-FN.clockIn = (sim, p) => { p.at = 'work'; if (!p.on) { if (p.shift) { const l = sim.min - p.shift[0] * 60; if (Math.abs(l) < 700) { const t = sim.S.stat; t.clockins = (t.clockins || 0) + 1; if (l > 12) { t.late = (t.late || 0) + 1; sim.note(p, 'late', Math.round(l / 20) * 20); } } } p.on = 1; p.t0 = sim.S.t; p.rush = 0; } };
+FN.clockIn = (sim, p) => { p.at = 'work'; if (!p.on) { if (p.shift) { const l = sim.min - p.shift[0] * 60; if (Math.abs(l) < 700 && p.job !== 'cabbie') { const t = sim.S.stat; t.clockins = (t.clockins || 0) + 1; if (l > 12) { t.late = (t.late || 0) + 1; sim.note(p, 'late', Math.round(l / 20) * 20); } } } p.on = 1; p.t0 = sim.S.t; p.rush = 0; } };
 export function clockOut(sim, p) { const h = Math.min(12, (sim.S.t - p.t0) / 60), b = p.work >= 0 ? sim.S.biz[p.work] : null, w = Math.round(h * p.wage); if (w > 0) { pay(sim, b || sim.S.world, p, w); p.earned += w; if (b) b.wages += w; } p.on = 0; p.at = 'way'; p.prop = 0; release(sim, p); say(p, 'Finished work', ''); p.q.push(['do', A.stretch, 1.5, 0]); }
 
 export function goHome(sim, p, doing = 'Walking home', why = '') { say(p, doing, why); release(sim, p); const h = sim.S.homes[p.hh], beds = sim.city.b[p.home].kind === 'house' && sim.city.of(p.home, 'bed').length; const n = beds ? (pickFree(sim, p.home, 'sofa', p) || sim.city.of(p.home, 'bed')[0]).node : homeNode(sim, p); travel(sim, p, n); p.q.push(['node', n]); if (!beds) p.q.push(['hide', p.home]); p.q.push(['fn', 'homeIn']); }
@@ -118,10 +118,10 @@ FN.visited = (sim, p, i) => { const o = sim.S.people[i]; for (const q of [p, o])
 function outsider(sim, p) {
   const S = sim.S, m = sim.min, q = p.q; if (p.job === 'traindriver' || p.job === 'trucker') { q.push(['do', A.idle, 20]); return; }
   if (p.at === 'out') {
-    p.vis = 0; p.needs.food = Math.max(p.needs.food, .7); p.needs.energy = 1; const go = p.shift ? shiftNow(sim, p, 190) : m > p.wake * 60 + 60 + (p.id % 7) * 40 && m < 960 && (p.id + S.day) % 3 !== 0 && S.lastOut?.[p.id] !== S.day; if (!go || !sim.transit?.stations.length) { say(p, 'Out of town', 'Lives on the coast'); q.push(['do', A.idle, 10]); return; }
+    p.vis = 0; p.needs.food = Math.max(p.needs.food, .7); p.needs.energy = 1; const go = p.shift ? shiftNow(sim, p, 250) : m > p.wake * 60 + 60 + (p.id % 7) * 40 && m < 960 && (p.id + S.day) % 3 !== 0 && S.lastOut?.[p.id] !== S.day; if (!go || !sim.transit?.stations.length) { say(p, 'Out of town', 'Lives on the coast'); q.push(['do', A.idle, 10]); return; }
     (S.lastOut ||= {})[p.id] = S.day; p.back = p.shift ? p.shift[1] * 60 : sim.R.chance(.5) ? 1365 : sim.R.r(960, 1140); say(p, 'Taking the train into town', p.shift ? `Works as ${p.jobName}` : 'A day out in the city'); p.at = 'way'; const b = sim.transit.stopFor(p.work >= 0 ? sim.doorNode(p.work) : -1, sim.R); q.push(['wait', 'outTrain', b], ['wait', 'trainRide', b]); return;
   }
-  if (p.shift && shiftNow(sim, p, 200)) { if (p.at !== 'work') { say(p, 'On the way to work', cap(p.jobName)); goInside(sim, p, p.work); q.push(['fn', 'clockIn']); } else q.push(['do', A.type, 25]); return; }
+  if (p.shift && shiftNow(sim, p, 260)) { if (p.at !== 'work') { say(p, 'On the way to work', cap(p.jobName)); goInside(sim, p, p.work); q.push(['fn', 'clockIn']); } else q.push(['do', A.type, 25]); return; }
   if (p.on) return clockOut(sim, p); if (p.at === 'work') p.at = 'way'; if (p.ticket === S.day && m > 1020 && m < 1230 && m > 1095 - estimate(sim, p, sim.doorNode(sim.kinds.theatre))) return sim.theatre.attend(p);
   if (m > p.back || m < 240) { const a = sim.transit.nearStation(p.node); say(p, 'Taking the train home', 'Lives on the coast'); q.push(['fn', 'toPlatform', a, p.side ? 'E' : 'W'], ['wait', 'platform', a, p.side ? 'E' : 'W'], ['wait', 'trainRide', 'X'], ['fn', 'gone']); return; }
   if (p.ticket !== S.day && sim.theatre?.b >= 0 && p.back > 1300 && sim.theatre.canSell(p) && sim.R.chance(.6)) return sim.theatre.buyVisit(p); if (p.needs.food < .6 && openFor(sim, sim.kinds.cafe, 60) && sim.R.chance(.7)) return sim.shops.cafeVisit(p, 'A bite to eat'); if (openFor(sim, sim.kinds.clothes, 60) && sim.R.chance(.2) && p.money > 150) return sim.shops.shopVisit(p, sim.kinds.clothes); outing(sim, p);

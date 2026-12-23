@@ -12,7 +12,7 @@ export class Traffic {
   /** goal: {bay} | {lane,s} | {exit:node} */
   go(v, goal) { v.there = false; v.stuck = 0; if (goal.bay != null) { const B = this.city.bays[goal.bay], L = this.city.lanes[B.lane]; if (this.sim.S.bayBy[goal.bay] !== v.id) { if (this.sim.S.bayBy[goal.bay] >= 0) return false; this.sim.S.bayBy[goal.bay] = v.id; } const rev = this.backIn(B); v.goal = { bay: goal.bay, lane: B.lane, s: Math.max(4, Math.min(L.len - 1, B.s + (rev ? 9 : -4))) }; if (v.mode === 'bay' && v.bay === goal.bay) { v.there = true; v.goal = null; } }
     else if (goal.exit != null) { const l = this.city.rn[goal.exit].in[0]; v.goal = { lane: l, s: this.city.lanes[l].len - .5, exit: goal.exit }; } else v.goal = { lane: goal.lane, s: goal.s, kerb: goal.kerb }; return true; }
-  backIn(B) { if (B.kind === 'kerb') return false; const at = this.city.lanes[B.lane].c.at(B.s, T); return (-Math.sin(B.yaw)) * (B.x - at.x) + (-Math.cos(B.yaw)) * (B.z - at.z) < -1; }
+  backIn(B) { if (B.par) return false; const at = this.city.lanes[B.lane].c.at(B.s, T); return (-Math.sin(B.yaw)) * (B.x - at.x) + (-Math.cos(B.yaw)) * (B.z - at.z) < -1; }
   spawnExit(v, node) { const l = this.city.rn[node].out[0], L = this.city.lanes[l]; if (L.q.some(o => o.s - o.len < v.len + 3)) return false; const p = L.c.at(v.len, T); Object.assign(v, { mode: 'lane', lane: l, s: v.len, v: 6, lat: 0, yaw: p.yaw, rx: p.x + Math.sin(p.yaw) * WB[v.kind], rz: p.z + Math.cos(p.yaw) * WB[v.kind] }); this.pose(v, 0); L.q.push(v); return true; }
   lamp(n, t = this.sim.t) { const c = (t + n * 7) % CYCLE; return c < GREEN ? 0 : c < GREEN + AMBER ? 1 : c < GREEN + AMBER + RED ? 2 : c < 2 * GREEN + AMBER + RED ? 3 : c < 2 * GREEN + 2 * AMBER + RED ? 4 : 2; }
   lampLeft(n) { const c = (this.sim.t + n * 7) % CYCLE; return c < CYCLE / 2 ? GREEN - c : GREEN + CYCLE / 2 - c; }
@@ -25,11 +25,12 @@ export class Traffic {
     const pc = this.obs[0]; if (pc && Math.abs(pc.v) > 1) { const mx = (X.a[0] + X.b[0]) / 2 - pc.x, mz = (X.a[2] + X.b[2]) / 2 - pc.z, f = mx * -Math.sin(pc.yaw) + mz * -Math.cos(pc.yaw), r = Math.abs(mx * Math.cos(pc.yaw) - mz * Math.sin(pc.yaw)); if (f > -4 && f < pc.v * 2.2 + 3 && r < 6) return false; }
     return true;
   }
-  mayEnter(v, k) {
-    const c = this.city, K = c.conns[k], n = c.rn[K.node], force = v.stuck > 50; if (n.lights && !force) { const l = this.lamp(K.node), ax = c.lanes[K.from].axis; if (!(l === (ax === 0 ? 0 : 3) || (l === (ax === 0 ? 1 : 4) && v.v * v.v / 5 > c.lanes[K.from].len - v.s))) return false; }
-    for (const x of K.cross) if (c.crossings[x.x].n > 0) return false;
-    if (n.deg > 2 || n.lights) for (const o of n.res) if (o !== v && o.res >= 0 && c.conns[o.res].hit.includes(k)) { if (force && o.v < .1 && o.mode === 'lane' && o.s <= c.lanes[o.lane].len) continue; return false; }
-    const N = c.lanes[K.to]; let room = N.len; for (const o of N.q) room = Math.min(room, o.s - o.len + 1 + (o.v > 2 ? 4 : 0)); for (const o of n.res) if (o !== v && o.res >= 0 && c.conns[o.res].to === K.to && !(o.mode === 'lane' && o.lane === K.to)) room -= o.len + 1.5; if (room < v.len + .8 && !(force && room > v.len * .5)) return false;
+  mayEnter(v, k) { const r = this.enter(v, k); v.why = r === true ? '' : r; return r === true; }
+  enter(v, k) {
+    const c = this.city, K = c.conns[k], n = c.rn[K.node], force = v.stuck > 50; if (n.lights && !force) { const l = this.lamp(K.node), ax = c.lanes[K.from].axis; if (!(l === (ax === 0 ? 0 : 3) || (l === (ax === 0 ? 1 : 4) && v.v * v.v / 5 > c.lanes[K.from].len - v.s))) return 'lamp'; }
+    for (const x of K.cross) if (c.crossings[x.x].n > 0) return 'peds';
+    if (n.deg > 2 || n.lights) for (const o of n.res) if (o !== v && o.res >= 0 && c.conns[o.res].hit.includes(k)) { if (force && o.v < .1 && o.mode === 'lane' && o.s <= c.lanes[o.lane].len) continue; return 'conflict'; }
+    const N = c.lanes[K.to]; let room = N.len; for (const o of N.q) room = Math.min(room, o.s - o.len + 1 + (o.v > 2 ? 4 : 0)); for (const o of n.res) if (o !== v && o.res >= 0 && c.conns[o.res].to === K.to && !(o.mode === 'lane' && o.lane === K.to)) room -= o.len + 1.5; if (room < v.len + .8 && !(force && room > v.len * .5)) return 'room';
     if (force) this.sim.S.stat.forced++;
     return true;
   }
@@ -45,7 +46,7 @@ export class Traffic {
     }
   }
   leaveBay(v) {
-    const B = this.city.bays[v.bay], L = this.city.lanes[B.lane], fwdOut = B.kind === 'kerb' || this.backIn(B), wb = WB[v.kind], sc = fwdOut ? Math.min(L.len - wb, B.s + 8) : Math.max(wb, B.s - 5); v.stuck += .1; const need = v.stuck > 30 ? 4 : 13;
+    const B = this.city.bays[v.bay], L = this.city.lanes[B.lane], fwdOut = B.par || this.backIn(B), wb = WB[v.kind], sc = fwdOut ? Math.min(L.len - wb, B.s + 8) : Math.max(wb, B.s - 5); v.stuck += .1; const need = v.stuck > 30 ? 4 : 13;
     for (const o of L.q) { if (o.s - o.len < sc + v.len / 2 + 1 && o.s + 1 + (o.v > .5 || v.stuck < 15 ? need * Math.min(1, .3 + o.v / 6) : .5) > sc - v.len / 2) return; }
     for (const x of L.cross) if (this.city.crossings[x.x].n && Math.abs(x.s - sc) < v.len / 2 + 2) return;
     const p = L.c.at(sc); v.man = { a: [v.x, v.y, v.z], b: [p.x, p.y, p.z], ya: v.yaw, yb: p.yaw, pa: v.pitch, pb: p.pitch, rev: !fwdOut, t: 0, lane: B.lane, s: sc + wb / 2, out: true }; v.mode = 'man'; v.stuck = 0; this.freeBay(v); L.q.push(v); this.manCurve(v);
@@ -56,6 +57,12 @@ export class Traffic {
     const p = c.at(Math.min(m.t, c.len), T), w = m.t / c.len, y0 = v.yaw; let y = p.yaw + (m.rev ? Math.PI : 0); if (w > .75) y += wrapA(m.yb - y) * (w - .75) * 4; if (w < .15) y += wrapA(m.ya - y) * (1 - w / .15); v.x = p.x; v.y = p.y; v.z = p.z; const d = wrapA(y - y0); v.yaw = wrapA(y0 + Math.max(-1.2 * dt * 2, Math.min(1.2 * dt * 2, d))); v.steer = Math.max(-.6, Math.min(.6, d * 6)) * (m.rev ? -1 : 1); v.pitch = m.pa + (m.pb - m.pa) * Math.min(1, w);
     if (m.t >= c.len - .02) { v.yaw = m.yb; if (m.out) { v.mode = 'lane'; v.lane = m.lane; v.s = m.s; v.lat = 0; const wb = WB[v.kind]; v.rx = v.x + Math.sin(v.yaw) * wb / 2; v.rz = v.z + Math.cos(v.yaw) * wb / 2; v.ri = v.route ? v.route.indexOf(m.lane) : 0; } else { const b = v.goal.bay; v.goal = null; this.putBay(v, b); } v.man = null; }
   }
+  /** metres to drive until lane l, position q */
+  driveLen(v, l, q) { const c = this.city, B = v.mode === 'bay' ? c.bays[v.bay] : null, from = B ? B.lane : v.mode === 'conn' ? c.conns[v.conn].to : v.lane, s0 = B ? B.s : v.mode === 'conn' ? -c.conns[v.conn].len : v.s; if (from < 0) return 1e9; if (l === from && q > s0 + 8) return q - s0; let d = 1e9; for (const x of c.lanes[from].next) d = Math.min(d, c.conns[x].to === l ? 0 : c.laneTo(l).d[c.conns[x].to]); return d + (c.lanes[from].len - s0) + q + 12; }
+  /** cannot get past what stands in the way: take another parking place */
+  rethink(v) { const g = v.goal, c = this.city; if (!g || g.bay == null || c.bays[g.bay].kind !== 'kerb') return; const B = c.bays[g.bay]; let b = null, bd = 130; for (const q of c.bays) { if (q.kind !== 'kerb' || q.lane === v.lane || this.sim.S.bayBy[q.i] >= 0) continue; const d = Math.hypot(q.x - B.x, q.z - B.z); if (d < bd) { bd = d; b = q; } } if (b) { this.sim.S.bayBy[g.bay] = -1; this.go(v, { bay: b.i }); v.stuck = 26; } }
+  /** a car left in the road is pushed to the kerb by the warden once somebody has to wait for it */
+  tow(v, away) { const c = this.city; let b = null, bd = away ? 1e9 : 26; for (const q of c.bays) { if (q.kind !== 'kerb' && q.kind !== 'keep' || this.sim.S.bayBy[q.i] >= 0) continue; const dx = q.x - v.x, dz = q.z - v.z, f = -dx * Math.sin(v.yaw) - dz * Math.cos(v.yaw), d = Math.hypot(dx, dz); if (!away && (f < 5 || Math.cos(q.yaw - v.yaw) < .7)) continue; if (d < bd) { bd = d; b = q; } } if (!b) return false; if (away) { this.putBay(v, b.i); return true; } this.sim.S.bayBy[b.i] = v.id; v.goal = { bay: b.i }; v.man = { a: [v.x, v.y, v.z], b: [b.x, b.y, b.z], ya: v.yaw, yb: b.yaw, pa: v.pitch || 0, pb: b.pitch, rev: false, t: 0, lane: -1, s: 0 }; v.mode = 'man'; v.v = 0; this.manCurve(v); return true; }
   /** distance to the player (car or on foot) straight ahead */
   obstacle(v, dir = 1) { let best = 99; for (const o of this.obs) { if (o.id === v.id) continue; const dx = o.x - v.x, dz = o.z - v.z; if (dx * dx + dz * dz > 900 || Math.abs(o.y - v.y) > 3) continue; const s = -Math.sin(v.yaw), c = -Math.cos(v.yaw), f = (dx * s + dz * c) * dir, r = Math.abs(dx * -c + dz * s); const ow = o.r + 1.15, d = f - v.len / 2 - o.l; if (f > 0 && r < ow && d < best) { best = d; this.obsHit = o; } } return best; }
   idm(v, v0, gap, vl) { const dv = v.v - vl, q = 1.6 + Math.max(0, v.v * .9 + v.v * dv / 5); const a = 2.4 * (1 - (v.v / v0) ** 4 - (q / Math.max(.15, gap)) ** 2); return Math.max(-9, a); }
@@ -66,7 +73,7 @@ export class Traffic {
     let ind = 0, blockBy = null;
     if (v.hold > 0) { see(.3, 0); v0 = .01; }
     if (!onConn) {
-      const q = L.q; let lead = null; for (const o of q) if (o.s > v.s + .01 || (o.s === v.s && o.id < v.id)) { if (v.pass && o.id === v.pass - 1) continue; if (o.pass && !v.pass && o.lat < -2) { lead = lead && lead.s < o.s ? lead : o; continue; } if (!lead || o.s < lead.s) lead = o; }
+      const q = L.q; let lead = null; for (const o of q) if (o.s > v.s + .01 || (o.s === v.s && o.id < v.id)) { if (v.pass && o.s < v.passS) continue; if (o.pass && !v.pass && o.lat < -2) { lead = lead && lead.s < o.s ? lead : o; continue; } if (!lead || o.s < lead.s) lead = o; }
       if (lead) { const g = lead.s - lead.len - v.s; see(g, lead.v); if (lead.hold > 0 && g < 7 && v.v < 2) blockBy = lead; }
       if (!v.pass) for (const o of this.passers) if (o.lane === L.opp) { const os = L.len - o.s, g = os - v.s - 3; if (g > -2 && g < 40) see(Math.max(.3, g), 0); }
       for (const x of L.cross) { const d = x.s - 2.4 - (v.s + 1); if (d > -1.6 && d < 30 && c.crossings[x.x].n > 0) see(Math.max(.2, d), 0); }
@@ -80,9 +87,10 @@ export class Traffic {
     } else {
       const N = c.lanes[L.to]; for (const o of L.q) if (o !== v && o.s > v.s) see(o.s - o.len - v.s, o.v); for (const o of N.q) see(L.len - v.s + o.s - o.len, o.v); for (const x of L.cross) { const d = x.s - 1.6 - (v.s + 1); if (d > -1.5 && c.crossings[x.x].n > 0) see(Math.max(.2, d), 0); } ind = L.turn > 0 ? -1 : L.turn < 0 ? 1 : 0;
     }
-    if (v.pass) { const w = this.v[v.pass - 1]; if (!w || onConn || v.s - v.len > (w.lane === v.lane && w.mode === 'lane' ? w.s : v.passS) + 1.5 || v.passT-- < 0) v.pass = 0; ind = -1; v0 = Math.min(v0, 5); }
+    if (v.pass) { if (onConn || v.s - v.len > v.passS + .5 || v.passT-- < 0) v.pass = 0; ind = -1; v0 = Math.min(v0, 5); }
     const od = this.obstacle(v); if (od < 40) { const o = this.obsHit, sp = Math.max(0, o.v * Math.cos(wrapA(o.yaw - v.yaw))); if (!(v.pass && o.id === v.pass - 1)) { see(Math.max(.15, od), sp); if (od < 5 && v.v < .5) { v.angry = (v.angry || 0) + dt; if (v.angry > 3 && v.angry - dt <= 3) this.sim.emit({ type: 'honk', veh: v.id, x: v.x, y: v.y, z: v.z }); if (v.angry > 3.5 && o.id >= 0) blockBy = this.v[o.id]; } } } else v.angry = 0;
-    if (blockBy && !onConn && !v.pass && L.opp != null) { const O = c.lanes[L.opp], os = O.len - v.s; let ok = L.len - v.s > v.len + blockBy.len + 20 && !(v.goal && v.goal.lane === v.lane && v.goal.s > v.s - 1 && v.goal.s < v.s + blockBy.len + v.len + 16); for (const o of O.q) if (o.s < os + 8 && o.s > os - 42) ok = false; for (const o of this.passers) if (o.lane === v.lane || o.lane === L.opp) ok = false; for (const o of L.q) if (o !== blockBy && o.s > v.s && o.s < v.s + blockBy.len + v.len + 12) ok = false; for (const o of c.rn[O.from].res) if (o.res >= 0 && c.conns[o.res].to === L.opp) ok = false; if (ok) { v.pass = blockBy.id + 1; v.passS = v.s + blockBy.len + 8; v.passT = 260; this.passers.push(v); } }
+    if (blockBy && !onConn && !v.pass && L.opp != null) { const O = c.lanes[L.opp], os = O.len - v.s; let end = blockBy.s ?? 0; if (blockBy.mode !== 'lane') end = v.s + blockBy.len + 4; for (const o of [...L.q].reverse()) if (o.s > end && o.s - o.len - end < v.len + 4 && (o.hold > 0 || o.v < .1 && o.stuck > 12)) end = o.s; let ok = L.len - end > v.len + (v.stuck > 30 ? 2.5 : 9) && !(v.goal && v.goal.lane === v.lane && v.goal.s > v.s - 1 && v.goal.s < end + v.len + 5); for (const o of O.q) if (o.s < os + 8 && o.s > os - 34 - (end - v.s)) ok = false; for (const o of this.passers) if (o.lane === v.lane || o.lane === L.opp) ok = false; for (const o of L.q) if (o.s > end && o.s - o.len < end + v.len + 3) ok = false; for (const o of c.rn[O.from].res) if (o.res >= 0 && c.conns[o.res].to === L.opp) ok = false; if (ok) { v.pass = blockBy.id + 1; v.passS = end + .5; v.passT = 420; this.passers.push(v); } }
+    if (blockBy && !v.pass && v.stuck > 25 && v.stuck - dt <= 25) this.rethink(v); if (blockBy && blockBy.mode === 'free' && v.stuck > 6) blockBy.inWay = this.sim.S.t;
     if (acc === 99) acc = this.idm(v, v0, 99, 9);
     v.v = Math.max(0, v.v + Math.max(-8, Math.min(heavy ? 1.6 : 2.6, acc)) * dt); if (v.v < .04 && acc < 0) v.v = 0; const ds = v.v * dt; v.s += ds;
     if (v.hold > 0) v.hold = v.hold < 1e6 ? Math.max(0, v.hold - dt) : v.hold; if (v.v < .1 && !(v.hold > 0)) v.stuck += dt; else if (v.v > .6) v.stuck = 0; if (v.stuck > S_MAX.v) S_MAX.v = v.stuck;

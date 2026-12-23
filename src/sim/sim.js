@@ -6,7 +6,7 @@ import { Rng } from './rng.js';
 import { Traffic } from './traffic.js';
 import { populate, kid } from './roster.js';
 import { stepBody, stepLifts, interrupt, FN, say } from './body.js';
-import { brain, add, sum, clock, pay, outOf, homeNode, cap } from './life.js';
+import { brain, shiftNow, add, sum, clock, pay, outOf, homeNode, cap } from './life.js';
 import { Shops } from './shops.js';
 import { Depot } from './depot.js';
 import { Transit, unboard } from './transit.js';
@@ -24,6 +24,8 @@ export class Sim {
     this.kinds = {}; for (const k of ['grocery', 'cafe', 'clothes', 'furniture', 'gym', 'depot', 'theatre', 'tower']) this.kinds[k] = c.buildings(k)[0] ?? -1; { let bd = 1e9; this.school = c.buildings('school')[0] ?? -1; if (this.school < 0) c.b.forEach((b, i) => { if (b.kind !== 'office' && b.id !== 'markethall') return; const d = Math.hypot(b.x + 20, b.z - 40); if (b.kind === 'office' && d < bd) { bd = d; this.school = i; } }); } this.liftOf = c.b.map(b => (map.lifts || []).findIndex(l => l.b === b.id)); this.liftOf2 = c.b.map(b => (map.lifts || []).filter(l => l.b === b.id).length > 1); this.stopIx = c.liftStops.map(s => new Map(s.map((q, i) => [q.node, i])));
     this.doorT = new Float32Array((map.doors || []).length); this.doorIx = new Map((map.doors || []).map((d, i) => [d.id, i])); this.pave = []; for (let i = 0; i < c.N; i++) if (!c.place[i] && c.kind[c.off[i]] === 0) this.pave.push(i);
     { const h = (map.parking || []).findIndex(p => p.kind === 'home'), H = c.bays[h]; if (H) for (const B of c.bays) if (B !== H && B.kind === 'kerb' && Math.hypot(B.x - H.x, B.z - H.z) < 13 && B.lane === H.lane) B.kind = 'keep'; if (H) H.kind = 'home'; }
+    // loading bays in front of the shops that have no yard of their own
+    for (const k of ['cafe', 'clothes']) { if (this.kinds[k] < 0) continue; const D = c.to(this.doorNode(this.kinds[k])).d; let b = null; for (const B of c.bays) if (B.kind === 'kerb' && (!b || D[B.node] < D[b.node])) b = B; if (!b) continue; for (const B of c.bays) if (B !== b && B.kind === 'kerb' && B.lane === b.lane && Math.abs(B.s - b.s) < 7) B.kind = 'keep'; b.kind = 'load'; b.b = this.kinds[k]; }
     this.head = new Int32Array(HN); this.next = new Int32Array(600); this.moving = [];
     if (o.save) { this.S = typeof o.save === 'string' ? JSON.parse(o.save) : o.save; this.R = new Rng(this.S.rng); } else this.fresh(o.seed ?? 7);
     this.traffic = new Traffic(this); this.shops = new Shops(this); this.transit = new Transit(this); this.theatre = new Theatre(this); if (!o.save) this.people(); this.depot = new Depot(this); if (!o.save) this.stock(); this.player = new Player(this);
@@ -78,6 +80,7 @@ export class Sim {
   needs(p) {
     const n = p.needs; if (p.at === 'out') return; n.food = Math.max(0, n.food - .00062); if (!p.asleep) n.energy = Math.max(0, n.energy - .0009); n.hygiene = Math.max(0, n.hygiene - .0006); n.fun = Math.max(0, n.fun - .0008); n.social = Math.max(0, n.social - .0006); n.fitness = Math.max(0, n.fitness - .00025); if (p.cool > 0) p.cool--; const g = p.guest; if (g && !g.there && !g.go && this.S.t > g.t0 - this.trip(p, g.node)) { if (p.veh < 0 && interrupt(this, p)) { g.go = 1; p.asleep = 0; } }
     if (p.ticket === this.S.day && !p.going && !p.on && !g && p.veh < 0 && p.lift < 0 && this.min > 1000 && this.min < 1200 && this.min > 1098 - this.trip(p, this.doorNode(this.kinds.theatre)) && interrupt(this, p)) { p.going = 1; p.asleep = 0; this.theatre.attend(p); return; }
+    if (p.free && p.shift && p.vis && p.veh < 0 && p.lift < 0 && !g && shiftNow(this, p, this.trip(p, p.work >= 0 ? this.doorNode(p.work) : p.node) + 14) && interrupt(this, p)) { p.free = 0; say(p, 'In a hurry', 'Work starts soon'); return; }
     if (p.vis && p.veh < 0 && !p.rush && p.cool <= 0 && p.st?.leg === 1 && p.xing < 0 && !p.place && p.lift < 0 && !this.S.trucks.some(t => t.driver === p.id)) for (const [o, kind] of p.ties) { const q = this.S.people[o]; if (q.vis && q.veh < 0 && !q.place && q.st?.leg === 1 && q.xing < 0 && q.cool <= 0 && !q.rush && Math.abs(q.x - p.x) < 2.2 && Math.abs(q.z - p.z) < 2.2) { this.chat(p, q, kind); break; } }
   }
   chat(p, q, kind) { const t = this.R.r(5, 9); for (const [a, b] of [[p, q], [q, p]]) { a.cool = 240; const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)), d = a.doing, w = a.why; a.st = null; a.q.unshift(['say', `Chatting with ${b.short || b.name}`, kind === 'friend' ? 'Friends met by chance' : `They know each other: ${kind}`], ['do', a === p ? A.talk : A.listen, t, null, 0, yaw], ['do', a === p ? A.laugh : A.talk2, 1.4, null, 0, yaw], ['say', d, w]); a.needs.social = Math.min(1, a.needs.social + .2); } this.S.stat.chats = (this.S.stat.chats || 0) + 1; }
@@ -100,7 +103,7 @@ export class Sim {
     if (T.st === 'home' && v.mode === 'off') { T.st = 'out'; Object.assign(p, { veh: -1, vis: 0, at: 'out', place: -1, y: -50 }); say(p, 'Resting', 'The lorry is back at the coast'); }
   }
   corner(i) { const l = this.city.rn.map((n, k) => [n.x * (i ? 1 : -1) + n.z, k]).sort((a, b) => b[0] - a[0]); return l[0][1]; }
-  nextStop(T) { const S = this.S, v = S.veh[T.v], c = this.city, p = S.people[T.driver]; v.hold = 0; if (!T.stops.length) { T.st = 'home'; this.traffic.go(v, { exit: T.home }); say(p, 'Driving back to the coast', 'Everything is unloaded'); return; } const b = T.stops[0].b; let bay = c.bays.findIndex(B => B.b === b && B.kind === 'dock' && B.van == null); T.kerb = 0; if (bay < 0 || !this.traffic.go(v, { bay })) { const N = c.nodes[this.doorNode(b)], l = c.nearLane(N[0], N[2], N[1]); this.traffic.go(v, { lane: l.lane, s: l.s, kerb: 1 }); T.kerb = 1; } T.st = 'drive'; say(p, 'Driving the lorry', `Delivery for ${c.b[b].name}`); }
+  nextStop(T) { const S = this.S, v = S.veh[T.v], c = this.city, p = S.people[T.driver]; v.hold = 0; if (!T.stops.length) { T.st = 'home'; this.traffic.go(v, { exit: T.home }); say(p, 'Driving back to the coast', 'Everything is unloaded'); return; } const b = T.stops[0].b; let bay = c.bays.findIndex(B => B.b === b && (B.kind === 'dock' || B.kind === 'load') && B.van == null); T.kerb = bay >= 0 && c.bays[bay].kind === 'load' ? 1 : 0; if (bay < 0 || !this.traffic.go(v, { bay })) { const N = c.nodes[this.doorNode(b)], l = c.nearLane(N[0], N[2], N[1]); this.traffic.go(v, { lane: l.lane, s: l.s, kerb: 1 }); T.kerb = 1; } T.st = 'drive'; say(p, 'Driving the lorry', `Delivery for ${c.b[b].name}`); }
 
   // ---- what the others see ----
   seatPose(p, v) { const [lx, lz, ly] = seat(v.kind, p.seatNo), s = Math.sin(v.yaw), c = Math.cos(v.yaw); p.x = v.x + lx * c + lz * s; p.z = v.z - lx * s + lz * c; p.y = v.y + ly - Math.sin(v.pitch) * lz; p.yaw = v.yaw + (v.kind === VEH.train && p.seatNo && p.seatNo < 17 ? (lx > 0 ? Math.PI / 2 : -Math.PI / 2) : 0); }

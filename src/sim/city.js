@@ -82,7 +82,7 @@ export class City {
   mkBay(p, i, kind) {
     const ls = this.lanes.filter(l => p.edge == null || l.edge === p.edge); let best = null; for (const L of ls) { const n = L.c.near(p.x, p.z); if (!best || n.d < best.d) best = { ...n, L }; } const { L } = best, s = Math.max(3, Math.min(L.len - 3, best.s)), at = L.c.at(s);
     const yaw = kind === 'kerb' ? at.yaw : p.yaw ?? p.rot ?? 0; // a kerb bay always points along its lane
-    return { i, id: p.id, kind, x: p.x, y: p.y ?? at.y, z: p.z, yaw, lane: L.i, s, node: p.node ?? this.nearest(p.x + (p.x - at.x) * .4, p.z + (p.z - at.z) * .4, p.y ?? at.y, 0), pitch: kind === 'kerb' ? at.pitch : 0 };
+    return { i, id: p.id, kind, par: kind === 'kerb', x: p.x, y: p.y ?? at.y, z: p.z, yaw, lane: L.i, s, node: p.node ?? this.nearest(p.x + (p.x - at.x) * .4, p.z + (p.z - at.z) * .4, p.y ?? at.y, 0), pitch: kind === 'kerb' ? at.pitch : 0 };
   }
   /** connector to take from each lane to reach lane dest */
   laneTo(dest) {
@@ -90,5 +90,5 @@ export class City {
     while (h.size) { const u = h.pop(); for (const c of rev[u]) { const w = d[u] + this.lanes[u].len + c.len + (c.turn > 0 ? 14 : c.turn < 0 ? 5 : 0) + 8; if (w < d[c.from]) { d[c.from] = w; nx[c.from] = c.i; h.push(w, c.from); } } }
     t = { d, nx }; this.lt.set(dest, t); return t;
   }
-  nearLane(x, z, y) { let b = null; for (const L of this.lanes) { const n = L.c.near(x, z); n.s = Math.max(Math.min(5, L.len / 2), Math.min(L.len - 5, n.s)); const at = L.c.at(n.s), d = Math.hypot(at.x - x, at.z - z) + (y == null ? 0 : Math.abs(at.y - y) * 2); if (!b || d < b.d) b = { d, s: n.s, lane: L.i }; } return b; }
+  nearLane(x, z, y, room = 0) { let b = null; for (const L of this.lanes) { const n = L.c.near(x, z); n.s = Math.max(Math.min(room ? 16 : 5, L.len / 2), Math.min(L.len - Math.max(5, Math.min(room, L.len * .4)), n.s)); const at = L.c.at(n.s), d = Math.hypot(at.x - x, at.z - z) + (y == null ? 0 : Math.abs(at.y - y) * 2); if (!b || d < b.d) b = { d, s: n.s, lane: L.i }; } return b; }
 }

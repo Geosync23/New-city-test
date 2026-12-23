@@ -17,9 +17,9 @@ export class Shops {
     for (const B of S.biz) { for (const it of this.range(B)) sim.make(B.back, it, B.kind === 'cafe' ? 30 : this.target(B) * .6 | 0); if (B.kind === 'cafe') for (const it of CAFE) sim.make(B.ready, it, 8); }
   }
   range(B) { return B.kind === 'grocery' || B.kind === 'clothes' ? B.shelves.flatMap(id => this.sim.S.stock[id].kinds) : B.kind === 'cafe' ? CAFE : []; }
-  target(B) { return B.kind === 'cafe' ? 45 : B.kind === 'clothes' ? 6 : 48; }
+  target(B) { return B.kind === 'cafe' ? 45 : B.kind === 'clothes' ? 6 : 90; }
   /** what the next lorry should bring: enough to refill shelves and stockroom */
-  reorder(B) { const S = this.sim.S, o = []; for (const it of this.range(B)) { let n = (B.back[it] || 0) + (B.ready[it] || 0), cap = this.target(B); for (const id of [...B.shelves, ...B.pallets]) { const s = S.stock[id]; n += s.items[it] || 0; if (s.kinds.includes(it)) cap += Math.floor(s.cap / s.kinds.length); } let q = cap - n; if (q < (B.kind === 'clothes' ? 5 : 8)) continue; while (q > 0) { const k = Math.min(24, q); o.push({ item: it, n: k }); q -= k; } } return o; }
+  reorder(B) { const S = this.sim.S, o = []; for (const it of this.range(B)) { let n = (B.back[it] || 0) + (B.ready[it] || 0), cap = this.target(B); for (const id of [...B.shelves, ...B.pallets]) { const s = S.stock[id]; n += s.items[it] || 0; if (s.kinds.includes(it)) cap += Math.floor(s.cap / s.kinds.length); } let q = cap - n; if (q < (B.kind === 'clothes' ? 5 : 8)) continue; while (q > 0) { const k = Math.min(36, q); o.push({ item: it, n: k }); q -= k; } } return o; }
   // ---- customers ----
   groceryVisit(p) {
     const sim = this.sim, S = sim.S, h = S.homes[p.hh], b = sim.kinds.grocery, folk = h.who.length, R = sim.R; h.shop = S.t; const L = [], foods = PRODUCTS.filter(x => x.shop === 'grocery' && x.food >= .1), n = 3 + folk + R.i(3); let budget = Math.min(p.money * .5, 90);
