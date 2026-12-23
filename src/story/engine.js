@@ -7,7 +7,7 @@ export function createEngine(H, saved) {
   const save = () => H.save({ ...S }), x = {
     f: S.f, get day() { return S.step === 'free' ? Math.max(4, H.simDay()) : S.day; }, get hour() { return H.hour(); }, set(k, v) { S.f[k] = v; save(); }, inPlace: p => H.inBuilding(p), side(id) { if (!S.sides[id]) { S.sides[id] = 1; save(); } },
     say: (k, t, m) => H.say(k, t, m), async pick(k, t, c, m) { const r = await H.say(k, t, m, Object.entries(c).map(([id, label]) => ({ id, label }))); return r ?? Object.keys(c)[0]; }, hint(id) { const h = HINTS[id]; if (h && !S.f['hint.' + id]) { hint = id; hintT = 0; } },
-  }; Object.assign(x, Object.fromEntries(['toast', 'banner', 'msg', 'sfx', 'wait', 'direct', 'release', 'give', 'gift', 'has', 'earn', 'ticket', 'collect', 'waiting', 'uniform', 'summary', 'credits', 'shot', 'music', 'canPlace', 'canCook', 'emote', 'there', 'arrival', 'emote2', 'point', 'reveal', 'canAct', 'act', 'fun', 'eat', 'carryCat', 'until', 'waitsAt', 'places', 'inCart'].map(k => [k, (...a) => H[k]?.(...a)])));
+  }; Object.assign(x, Object.fromEntries(['toast', 'banner', 'msg', 'sfx', 'wait', 'direct', 'release', 'give', 'gift', 'has', 'earn', 'ticket', 'collect', 'waiting', 'uniform', 'summary', 'credits', 'shot', 'music', 'canPlace', 'canCook', 'emote', 'there', 'arrival', 'emote2', 'point', 'reveal', 'canAct', 'act', 'fun', 'eat', 'carryCat', 'until', 'waitsAt', 'places', 'inCart', 'dinner', 'driving'].map(k => [k, (...a) => H[k]?.(...a)])));
   const days = createDays(S, x, H, () => save()), step = () => byId[S.step], tryRun = async (what, fn) => { try { await fn(); } catch (e) { console.error('story', what, e); } }, sb = s => typeof s.sub === 'function' ? s.sub(x) : s.sub, txt = s => typeof s.text === 'function' ? s.text(x) : s.text, hr = () => { const h = x.hour; return h < 5 ? h + 24 : h; }, early = s => s.from != null && hr() < s.from, late = s => s.until != null && hr() >= s.until && !s.busy?.(x);
   function advance(i) {
     // jump over everything already done, or no longer possible; days wait for morning
@@ -52,7 +52,7 @@ export function createEngine(H, saved) {
     },
     jobGoal(g) { job = g; goal(); }, remind() { return sb(step()); }, refresh: goal,
     tasks() { const s = step(), l = STEPS.filter(q => q.day === Math.min(x.day, 3) && q.id !== 'free' && S.done[q.id] !== 2 && (q.i <= s.i || S.done[q.id])).map(q => ({ text: txt(q), sub: sb(q), done: S.done[q.id] === 1, now: q.id === s.id })); for (const k in S.sides) if (SIDES[k]) l.push({ text: SIDES[k].text, sub: SIDES[k].sub, done: !!SIDES[k].done(x) }); return [...days.tasks(), ...l]; }, days,
-    shopList() { const l = []; if (!S.f.cooked) for (const item of ['pasta', 'tomato', 'onion']) if (!H.has(item) && !H.inCart?.(item)) l.push({ item, n: 1 }); if (S.f.catfood && !S.f.gravyFed && !S.f.hasCatfood && !H.inCart?.('catfood')) l.push({ item: 'catfood', n: 1 }); return l; }, stop() { dead = true; }, state: () => ({ ...S }),
+    shopList() { const l = []; if (!S.f.cooked) for (const item of H.dinner()) if (!H.has(item) && !H.inCart?.(item)) l.push({ item, n: 1 }); if (S.f.catfood && !S.f.gravyFed && !S.f.hasCatfood && !H.inCart?.('catfood')) l.push({ item: 'catfood', n: 1 }); return l; }, stop() { dead = true; }, state: () => ({ ...S }),
   };
   return api;
 }
