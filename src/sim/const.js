@@ -21,6 +21,7 @@ export const PRODUCTS = [
   g('pasta', 'Pasta', 'pasta', 3, 1, .3), g('beans', 'Tinned beans', 'tins', 2, 1, .2), g('rice', 'Rice', 'rice', 4, 2, .32), g('sauce', 'Tomato sauce', 'sauce', 3, 1.5, .1), g('oats', 'Oats', 'cereal', 4, 2, .28), g('crisps', 'Crisps', 'snacks', 2, 1, .08), g('coffee', 'Coffee beans', 'coffee', 8, 5, .02),
   g('soap', 'Soap', 'soap', 3, 1), g('towels', 'Paper towels', 'paper', 4, 2), g('catfood', 'Cat food', 'pet', 5, 3),
   P('icecream', 'Ice cream', 'street', 'street', 3, 1, { food: .12 }), P('paper', 'Morning paper', 'street', 'street', 2, 1),
+  P('braid', 'Gold braid', 'supply', 'supply', 60, 40, { w: .6 }),
   P('espresso', 'Espresso', 'cafe', 'cafe', 3, .5, { food: .04, energy: .1 }), P('soup', 'Soup of the day', 'cafe', 'cafe', 8, 3, { food: .45 }), P('sandwich', 'Sandwich', 'cafe', 'cafe', 7, 3, { food: .4 }), P('pie', 'Slice of pie', 'cafe', 'cafe', 5, 2, { food: .25 }),
   ...GARMENTS.filter(q => q.price > 0).map(q => P(q.id, q.name, 'clothes', 'clothes', q.price, Math.round(q.price * .45), { slot: q.slot, garment: 1, w: 1, size: q.price > 90 ? 1 : 0 })),
   f('sofa', 'Sofa', 'sofa', 420, 45, 3), f('bed', 'Bed', 'bed', 380, 48, 3), f('table', 'Dining table', 'dining_table', 240, 28, 3), f('desk', 'Writing desk', 'desk', 210, 26, 3), f('bookcase', 'Bookcase', 'bookcase', 140, 25, 3), f('armchair', 'Armchair', 'armchair', 180, 22, 3),

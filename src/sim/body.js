@@ -18,7 +18,8 @@ function moveTo(sim, p, x, y, z, v, dt) {
   const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), ds = v * dt; const w = d > .02 ? yawOf(dx, dz) : p.yaw; p.yaw = wrapA(p.yaw + Math.max(-9 * dt, Math.min(9 * dt, wrapA(w - p.yaw))));
   if (d <= ds) { p.x = x; p.y = y; p.z = z; return true; } p.x += dx / d * ds; p.z += dz / d * ds; p.y += (y - p.y) * ds / d; return false;
 }
-export const pace = p => p.pace * (p.scoot ? 1.7 : p.rush ? 1.25 : 1);
+export const NOW = { t: 0 };   /* the time, for things too small to be handed the whole town */
+export const pace = p => p.pace * (p.scoot || p.dash > NOW.t ? 1.7 : p.rush ? 1.25 : 1);
 /** walk to a node, then to an exact point */
 export function walk(sim, p, dest, x, y, z, dt) {
   const c = sim.city, st = p.st; if (st.leg === undefined) { st.leg = p.nx >= 0 ? 1 : p.node === dest ? 2 : 0; if (st.leg === 2 && Math.hypot(p.x - x, p.z - z) > 14) st.leg = 0; st.w = 0; }
@@ -67,7 +68,7 @@ export function qPos(spot, k) { const s = Math.sin(spot.yaw), c = Math.cos(spot.
 export const OPS = {
   go(sim, p, [, i], dt) {
     const s = sim.city.spots[i]; if (!p.st) { p.st = {}; const by = sim.S.spotBy[i]; if (by !== -1 && by !== p.id && !s.sight) { const o = pickFree(sim, s.b, s.kind, p); if (o) { p.q[0] = ['go', o.i]; p.st = null; return false; } p.st = null; p.st = { wt: 0 }; } else if (!s.multi) claim(sim, p, i); else release(sim, p); }
-    if (p.st.wt >= 0) { p.st.wt += dt; p.anim = A.idle; p.speed = 0; if (sim.S.spotBy[i] === -1) { p.st = null; return false; } if (p.st.wt > 12) { sim.S.stat.taken++; p.st = {}; } return false; }
+    if (p.st.wt >= 0) { p.st.wt += dt; p.anim = A.idle; p.speed = 0; if (sim.S.spotBy[i] === -1) { p.st = null; return false; } if (p.st.wt > 12) { sim.S.stat.taken++; sim.note(p, 'taken', s.kind); p.st = {}; } return false; }
     const j = s.multi ? (p.id % 5 - 2) * .28 : 0; if (!walk(sim, p, s.node, s.x + Math.cos(s.yaw) * j, s.y, s.z - Math.sin(s.yaw) * j, dt)) return false; p.yaw = s.yaw; p.speed = 0; p.anim = A.idle; p.place = s.p; p.node = s.node; return true;
   },
   node(sim, p, [, n, x, z], dt) { if (!p.st) p.st = {}; const N = sim.city.nodes[n]; if (!walk(sim, p, n, x ?? N[0], N[1], z ?? N[2], dt)) return false; p.speed = 0; p.anim = A.idle; return true; },

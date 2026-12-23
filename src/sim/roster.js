@@ -16,7 +16,7 @@ export const JOBS = [
   ['usher', 'theatre', 'usher', 4, 17.3, 23, 11, 'usher'], ['dancer', 'theatre', 'dancer', 7, 9.8, 22.5, 14, 'dancer'], ['musician', 'theatre', 'musician', 11, 15.8, 22.5, 15, 'orchestra musician'], ['conductor', 'theatre', 'conductor', 1, 15.4, 22.5, 20, 'conductor'], ['stagehand', 'theatre', 'stagehand', 3, 13.5, 23, 13, 'stagehand'], ['lights', 'theatre', 'stagehand', 2, 15, 22.6, 13, 'follow-spot operator'], ['director', 'theatre', 'office', 1, 9.8, 22.5, 18, 'director'], ['barkeep', 'theatre', 'barista', 1, 17.4, 22.6, 11, 'bar keeper'],
   ['nightporter', 'tower', 'concierge', 1, 21.8, 30.2, 12, 'night porter'],
   ['busdriver', 'bus', 'driver', 3, 5, 14, 14, 'bus driver'], ['busdriver', 'bus', 'driver', 3, 13.6, 23.4, 14, 'bus driver'], ['cabbie', 'cab', 'driver', 7, 5.2, 15, 12, 'cab driver'], ['cabbie', 'cab', 'driver', 7, 14.5, 24.4, 12, 'cab driver'],
-  ['gardener', 'street', 'gardener', 3, 7, 15, 12, 'gardener'], ['sweeper', 'street', 'cleaner', 2, 6, 14, 11, 'street sweeper'], ['busker', 'street', 'musician', 2, 10, 18, 0, 'street musician'],
+  ['gardener', 'street', 'gardener', 3, 7, 15, 12, 'gardener'], ['sweeper', 'street', 'cleaner', 2, 6, 14, 11, 'street sweeper'], ['busker', 'street', 'musician', 2, 11, 19.6, 0, 'street musician'],
   ['vendor', 'street', 'gardener', 7, 8.4, 17.2, 0, 'market trader'],
   ['teacher', 'school', 'office', 4, 7.8, 15, 15, 'teacher'],
 ];

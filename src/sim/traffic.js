@@ -70,7 +70,7 @@ export class Traffic {
   obstacle(v, dir = 1) { let best = 99; for (const o of this.obs) { if (o.id === v.id) continue; const dx = o.x - v.x, dz = o.z - v.z; if (dx * dx + dz * dz > 900 || Math.abs(o.y - v.y) > 3) continue; const s = -Math.sin(v.yaw), c = -Math.cos(v.yaw), f = (dx * s + dz * c) * dir, r = Math.abs(dx * -c + dz * s); const ow = o.r + 1.15, d = f - v.len / 2 - o.l; if (f > 0 && r < ow && d < best) { best = d; this.obsHit = o; } } return best; }
   idm(v, v0, gap, vl) { const dv = v.v - vl, q = 1.6 + Math.max(0, v.v * .9 + v.v * dv / 5); const a = 2.4 * (1 - (v.v / v0) ** 4 - (q / Math.max(.15, gap)) ** 2); return Math.max(-9, a); }
   drive(v, dt) {
-    const c = this.city, wb = WB[v.kind], onConn = v.mode === 'conn', L = onConn ? c.conns[v.conn] : c.lanes[v.lane]; let v0 = L.vmax * (v.pace || 1), gap = 99, vl = 0, acc = 99;
+    const c = this.city, wb = WB[v.kind], onConn = v.mode === 'conn', L = onConn ? c.conns[v.conn] : c.lanes[v.lane]; let v0 = L.vmax * (v.pace || 1) * (1 - .16 * (this.sim.rain || 0)), gap = 99, vl = 0, acc = 99;
     const see = (g, sp) => { const a = this.idm(v, v0, g, sp); if (a < acc) { acc = a; gap = g; vl = sp; } };
     const heavy = v.kind === VEH.bus || v.kind === VEH.truck; if (heavy) v0 *= .88;
     let ind = 0, blockBy = null;

@@ -5,7 +5,7 @@ class Heap { constructor() { this.k = []; this.v = []; } get size() { return thi
   push(k, v) { const K = this.k, V = this.v; let i = K.length; K.push(k); V.push(v); while (i) { const p = (i - 1) >> 1; if (K[p] <= k) break; K[i] = K[p]; V[i] = V[p]; i = p; } K[i] = k; V[i] = v; }
   pop() { const K = this.k, V = this.v, r = V[0], k = K.pop(), v = V.pop(), n = K.length; if (n) { let i = 0; for (; ;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && K[c + 1] < K[c]) c++; if (K[c] >= k) break; K[i] = K[c]; V[i] = V[c]; i = c; } K[i] = k; V[i] = v; } return r; } }
 export const EK = { pave: 0, cross: 1, stairs: 2, path: 3, bridge: 4, door: 5, lift: 6, inside: 7 };
-const MULTI = new Set(['dock_in', 'dockin', 'dock', 'chute', 'load', 'stock', 'basket', 'gate']);
+const MULTI = new Set(['dock_in', 'dockin', 'dock', 'chute', 'load', 'stock', 'basket', 'gate', 'barq']);
 const COST = [1, 1.25, 1.5, 1.05, 1, 1, 1, 1];
 
 /** polyline with arc length */
