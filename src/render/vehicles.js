@@ -7,7 +7,7 @@ import { letters } from './town.js';
 import { rng } from './textures.js';
 const PI = Math.PI, BOX = 'xXyYzZ', DARK = 0x15171a, GLASS = 0x26343a, CH = 0xc9ccca;
 export const CAR_COLORS = [0xd2482e, 0x3f7f86, 0xe0a83c, 0xe6e0d2, 0x4d6b4a, 0x35506a, 0x8b8f8c, 0x7a2f36, 0x86a6b8, 0x2f3a42];
-export const SPEC = { car: { L: 4.3, W: 1.85, base: 2.55, track: 1.55, r: 0.33, w: 0.22 }, cab: { L: 4.6, W: 1.85, base: 2.7, track: 1.55, r: 0.33, w: 0.22 }, van: { L: 5.4, W: 2.05, base: 3.3, track: 1.7, r: 0.36, w: 0.25 }, truck: { L: 7.6, W: 2.35, base: 4.4, track: 1.9, r: 0.45, w: 0.32 }, bus: { L: 9.6, W: 2.5, base: 5.2, track: 2.1, r: 0.48, w: 0.32 } };
+export const SPEC = { car: { L: 4.3, W: 1.85, base: 2.55, track: 1.73, r: 0.33, w: 0.22 }, cab: { L: 4.6, W: 1.85, base: 2.7, track: 1.73, r: 0.33, w: 0.22 }, van: { L: 5.4, W: 2.05, base: 3.3, track: 1.88, r: 0.36, w: 0.25 }, truck: { L: 7.6, W: 2.35, base: 4.4, track: 2.12, r: 0.45, w: 0.32 }, bus: { L: 9.6, W: 2.5, base: 5.2, track: 2.26, r: 0.48, w: 0.32 } };
 /** body from a side profile (z,y), front -z. Rounded shoulders: outer rows are pulled in */
 function hull(b, P, W, inset = 0.1, top = 0.0) { // P: closed polyline from rear bottom over the top to front bottom, as [z,y]
   const n = P.length, half = P.map(p => W / 2), S = (k, s, w) => [s * w, P[k][1], P[k][0]]; for (let k = 0; k < n - 1; k++) { const w0 = W / 2 - inset, a = S(k, -1, w0), c = S(k, 1, w0), d = S(k + 1, 1, w0), e = S(k + 1, -1, w0); b.quad(a, c, d, e); }
