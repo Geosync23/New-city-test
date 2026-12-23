@@ -40,8 +40,11 @@ export class Sim {
     if (this.migrated) this.adopt(this.migrated);
     this.traffic = new Traffic(this); this.shops = new Shops(this); this.transit = new Transit(this); this.theatre = new Theatre(this); this.town = new Town(this); if (!o.save) this.people(); if (this.oldFriends) for (const id in this.oldFriends) if (this.S.people[id]) this.S.player.friends[id] = this.oldFriends[id]; this.depot = new Depot(this); if (!o.save) this.stock(); this.player = new Player(this);
     for (const L of c.lanes) L.q = []; for (const k of c.conns) k.q = [];
-    if (old) this.player.restore();
+    if (old) { this.freeBays(); for (const p of this.S.people) if (p.job === 'vendor') p.wage ||= 10; this.player.restore(); }
   }
+  /** parking places kept by a cab that is neither there nor on its way */
+  lostBays() { const S = this.S, l = []; S.bayBy.forEach((id, i) => { const v = S.veh[id]; if (v && v.kind === VEH.cab && v.bay !== i && v.goal?.bay !== i) l.push(i); }); return l; }
+  freeBays() { for (const i of this.lostBays()) this.S.bayBy[i] = -1; }
   fresh(seed) {
     this.R = new Rng(seed); const c = this.city; this.S = { v: 1, rng: seed, t: 200, day: 1, k: 0, people: [], veh: [], homes: [], spotBy: new Array(c.spots.length).fill(-1), bayBy: new Array(c.bays.length).fill(-1), queues: {}, parcels: [], nextParcel: 101, trucks: [], vans: [], world: { money: 0 }, made: {}, used: {}, log: [],
       stat: { forced: 0, lost: 0, taken: 0, gaveUp: 0, soldOut: 0, sales: 0, ordered: 0, delivered: 0, unpacked: 0, busRides: 0, trainRides: 0, cabRides: 0, missedBus: 0, missedTrain: 0, shows: 0, tickets: 0, saw: 0, unstuck: 0 },
