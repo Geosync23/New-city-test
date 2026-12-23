@@ -1,5 +1,5 @@
 // The first minute by taps only, from the title to the end of the first conversation. Must pass before every commit to main.
-// node test/minute.mjs [fast|slow|late ...] [--url=http://...]   default: slow (2 pictures per second) and fast; late = nobody taps "Get off"
+// node test/minute.mjs [fast|slow|late ...] [--url=http://...]   default: slow (2 pictures per second) and fast (light pictures, as many as the machine can); late = nobody taps "Get off"
 import { createRequire } from 'module'; import { spawn } from 'child_process'; import fs from 'fs';
 const pw = createRequire(import.meta.url)('/opt/node22/lib/node_modules/playwright'), here = new URL('..', import.meta.url).pathname, args = process.argv.slice(2), url = args.find(a => a.startsWith('--url='))?.slice(6), modes = args.filter(a => !a.startsWith('--')), port = 8700 + Math.random() * 90 | 0;
 const srv = url ? null : spawn('node', [here + 'serve.mjs', String(port)], { stdio: 'ignore' }); await new Promise(r => setTimeout(r, 600)); fs.mkdirSync(here + 'shots/minute', { recursive: true });
@@ -15,7 +15,7 @@ for (const mode of modes.length ? modes : ['slow', 'fast']) {
   const st = () => p.evaluate(() => { const G = window.G, P = G.player.pos, c = G.camera.position; return { step: G.story?.state?.step, state: G.player.state, cam: +Math.hypot(c.x - P.x, c.y - P.y - 1.3, c.z - P.z).toFixed(1), view: !!G.cam.view, frozen: !!G.player.frozen, goal: G.goal?.text, far: G.goal?.at ? +Math.hypot(G.goal.at.x - P.x, G.goal.at.z - P.z).toFixed(1) : null, fps: Math.round(G.perf?.fps || 0), x: +P.x.toFixed(1) }; });
   const shot = n => p.screenshot({ path: `${here}shots/minute/${mode}_${n}.png`, timeout: 60000 }).catch(() => { });
   try {
-    await p.goto(url || `http://localhost:${port}/`); const go = await until('Move in', () => find('move in|new game|start over'), 90); await nap(1500); await p.touchscreen.tap(...go); say('Move in');
+    await p.goto((url || `http://localhost:${port}/`) + (mode === 'fast' ? '?q=0' : '')); const go = await until('Move in', () => find('move in|new game|start over'), 90); await nap(1500); await p.touchscreen.tap(...go); say('Move in');
     const yes = await (async () => { await nap(900); return find('^(yes|start|begin)'); })(); if (yes) await p.touchscreen.tap(...yes);
     if (mode === 'late') { await until('stepping out without a tap', async () => { const s = await st(); return s.state === 'walk' && s.step !== 'arrive'; }, 110); say('nobody tapped, you step out by yourself'); }
     else { await nap(3000); await shot('1window'); const off = await until('Get off', () => find('get off'), 60); await p.touchscreen.tap(...off); say('Get off'); await until('standing on the platform', async () => { const q = await find('get off'); const s = await st(); if (s.state === 'walk') return true; if (q) await p.touchscreen.tap(...q); await nap(900); return false; }, 15); }

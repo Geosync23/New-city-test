@@ -17,6 +17,7 @@ export function createControls(G, root) {
   }
   I.push({
     down(p) {
+      p.label = G.interact.hit?.(p.x, p.y) || null;
       if (driving() && !G.player.frozen) { if (p.mouse) { lp = p; return true; } if (!sp && (!c.two || p.x < innerWidth * 0.5)) { sp = p; show(p, true); return true; } lp = p; return true; }
       if (iso && !p.mouse) { pinch = { a: iso, b: p, d: Math.hypot(iso.x - p.x, iso.y - p.y), r: Math.atan2(p.y - iso.y, p.x - iso.x) }; iso.moved = p.moved = 99; return true; }
       if (G.cam.mode === 'iso' && G.player.state !== 'ride') { if (p.mouse && p.button === 2) lp = p; else iso = p; return true; }
@@ -28,7 +29,7 @@ export function createControls(G, root) {
       if (p === sp) { const dx = p.x - p.sx, dy = p.y - p.sy, l = Math.hypot(dx, dy), m = driving() ? 68 : R; if (l > m * 1.25) { const k = 1 - m * 1.25 / l; p.sx += dx * k; p.sy += dy * k; stick.style.transform = `translate(${p.sx}px,${p.sy}px)`; } const q = Math.min(1, m / Math.max(l, 1)); nub.style.transform = `translate(${dx * q}px,${dy * q}px)`; }
     },
     up(p) { if (pinch && (p === pinch.a || p === pinch.b)) { pinch = null; iso = null; } if (p === sp) { sp = null; stick.classList.remove('on'); } if (p === lp) lp = null; if (p === iso) iso = null; },
-    tap(p) { if (p.moved >= 12) return; if (G.interact.hit?.(p.x, p.y)) { G.interact.run(); return; } tapWalk(p); }, wheel(d) { G.cam.zoom(d * 0.0012); },
+    tap(p) { if (p.moved >= 12) return; const s = p.label || G.interact.hit?.(p.x, p.y); if (s) { if (!G.interact.go(s) && G.interact.current) G.interact.run(); return; } tapWalk(p); }, wheel(d) { G.cam.zoom(d * 0.0012); },
     key(k, on) {
       if (!on || G.ui?.modal) return; if ((k === 'KeyE' || k === 'PadX') && !G.act.current) { if (driving()) G.drive?.leave(); else if (G.player.state === 'ride') G.ride?.leave(); else if (G.interact.current) G.interact.run(); else if (G.player.state === 'sit') G.player.stand(); }
       else if (k === 'KeyF' || k === 'PadY') { if (driving()) G.drive.leave(); else G.drive?.enterNearest(); } else if (k === 'KeyV' || k === 'PadRS') { if (G.player.state === 'ride') G.ride.view(); else G.cam.toggle(); } else if (k === 'KeyH') G.drive?.horn(); else if ((k === 'Space' || k === 'PadA') && !driving()) G.player.hop(); else if (k === 'Escape' && G.act.current) G.act.cancel();

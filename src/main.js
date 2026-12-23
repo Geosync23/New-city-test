@@ -52,7 +52,9 @@ addEventListener('resize', resize); addEventListener('orientationchange', () => 
 G.perf = createPerf(G, resize); G.quality = Q.has('q') ? +Q.get('q') : TEST ? 2 : G.perf.tier; if (Q.has('q')) G.fixedQuality = true;
 document.addEventListener('visibilitychange', () => { if (TEST) return; const h = document.hidden; try { G.sim?.cmd?.('rate', { v: h ? 0 : G.ui?.settings?.timeSpeed || 1 }); } catch { } if (h) G.save.flush(); });
 G.setQuality = q => { G.quality = clamp(q | 0, 0, 2); G.world?.setQuality?.(G.quality); G.life?.setQuality?.(G.quality); G.bus.emit('quality', { q: G.quality }); resize(); };
-let last = 0, tSave = 0, lastMin = -1; function loop(now) { requestAnimationFrame(loop); const raw = Math.min(0.25, (now - last) / 1000 || 0.016); last = now; if (TEST && G.manual) return; G.step(Math.min(raw, 0.05)); G.draw(); G.perf.frame(raw, G.frame.cpu); }
+/** a slow picture must not make a slow town: long frames are played in several steps, as many as the device can afford */
+let stepMs = 2; function steps(t) { const n = Math.max(1, Math.min(Math.ceil(t / 0.05), 1 + Math.floor(250 / stepMs))), t0 = performance.now(); for (let i = 0; i < n; i++) G.step(Math.min(t / n, 0.1)); stepMs += ((performance.now() - t0) / n - stepMs) * 0.2; }
+let last = 0, tSave = 0, lastMin = -1; function loop(now) { requestAnimationFrame(loop); const real = (now - last) / 1000 || 0.016, raw = Math.min(0.25, real); last = now; if (TEST && G.manual) return; steps(raw < 0.25 ? raw : Math.min(0.6, real)); G.draw(); G.perf.frame(raw, G.frame.cpu); }
 /** one game frame; tests call this directly */
 G.step = dt => {
   const t0 = performance.now(), P = G.player; if (G.paused) return; G.frame.n++;

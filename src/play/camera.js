@@ -10,7 +10,8 @@ export function createCam(G) {
     glide(T = 0.7) { from.eye.copy(camera.position); from.q.copy(camera.quaternion); from.fov = camera.fov; c.blendT = 0; from.T = T; },
     snap() { c.blendT = 1; first = true; },
     shot(s) { c.glide(s.ease ?? 0.8); const e = { ...s }; c.shots.push(e); return () => { const i = c.shots.indexOf(e); if (i < 0) return; c.shots.splice(i, 1); c.glide(s.easeOut ?? 0.7); }; },
-    setView(fn, T = 0.8) { c.view = fn; viewO.k = null; c.glide(T); return () => { if (c.view === fn) { c.view = null; c.glide(0.7); } }; },
+    /** max: seconds of wall clock after which the view ends by itself; alive(): ends as soon as it says no */
+    setView(fn, T = 0.8, { max = 0, alive = null } = {}) { c.view = fn; c.viewEnd = max ? performance.now() + max * 1000 : 0; c.viewAlive = alive; viewO.k = null; c.glide(T); return () => { if (c.view === fn) { c.view = null; c.glide(0.7); } }; },
     talk(a, b) { // over-the-shoulder two-shot; picks the side with free sight
       const p = a.pos || a, q = b.pos || b, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l; let best = null;
       for (const s of [1, -1]) for (const w of [2.5, 1.9, 1.3]) { const mx = p.x - dx / l * 0.85 + nx * s * w * 0.62, mz = p.z - dz / l * 0.85 + nz * s * w * 0.62, r = G.space ? G.space.ray(q.x, q.y + 1.5, q.z, mx, p.y + 1.75, mz, 0.12) : 1; const v = r + w * 0.05; if (!best || v > best.v) best = { v, pos: [mx, p.y + 1.72, mz] }; }
@@ -34,6 +35,7 @@ export function createCam(G) {
     t += dt; const p = G.player, car = p.vehicle; let fov = 50, rawF = false; c.through = 0; c.bank = damp(c.bank, 0, 5, dt); c.cut = null;
     const drive = (p.state === 'drive' || p.state === 'act') && !!car, ride = p.state === 'ride'; c.inside = p.room ?? null; c.lookT += dt; c.orbit.t += dt;
     if (first) { focus.set(p.pos.x, p.pos.y + 1.4, p.pos.z); Y.x = p.pos.y; Y.v = 0; }
+    if (c.view && ((c.viewEnd && performance.now() > c.viewEnd && !G.manual) || (c.viewAlive && !c.viewAlive()))) { c.view = null; c.viewAlive = null; c.glide(0.7); }
     const shot = c.shots[c.shots.length - 1];
     if (drive) {
       const b = car.body, sp = Math.abs(b.speed), vy = sp > 2 ? Math.atan2(-b.vx, -b.vz) : b.yaw, back = b.speed < -1.5, aim = back ? b.yaw : b.yaw + clamp(wrap(vy - b.yaw), -0.9, 0.9) * 0.66 + clamp(b.yawRate * 0.17, -0.2, 0.2) * clamp(sp / 9);

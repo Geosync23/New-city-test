@@ -6,7 +6,7 @@ export function createInput(target = window) {
   const ui = e => e.target?.closest?.('[data-ui],button,input,a,select,textarea');
   target.addEventListener('pointerdown', e => {
     last = performance.now(); touch = e.pointerType !== 'mouse'; if (ui(e)) return; e.preventDefault(); try { document.activeElement?.blur?.(); } catch { }
-    const p = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, sx: e.clientX, sy: e.clientY, t: 0, t0: performance.now(), button: e.button, mouse: e.pointerType === 'mouse', moved: 0, owner: null }; ptr.set(p.id, p);
+    const p = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, dy: 0, sx: e.clientX, sy: e.clientY, t: 0, t0: e.timeStamp || performance.now(), button: e.button, mouse: e.pointerType === 'mouse', moved: 0, owner: null }; ptr.set(p.id, p);
     for (let i = layers.length - 1; i >= 0; i--) if (layers[i].down?.(p) === true) { p.owner = layers[i]; break; }
   }, { passive: false });
   addEventListener('pointermove', e => {
@@ -14,7 +14,7 @@ export function createInput(target = window) {
     p.dx = e.clientX - p.x; p.dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; p.moved = Math.max(p.moved, Math.hypot(p.x - p.sx, p.y - p.sy)); p.t = performance.now() - p.t0;
     if (p.owner) p.owner.move?.(p); else send('move', p);
   });
-  const end = (e, cancel) => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(p.id); p.t = performance.now() - p.t0; const tap = !cancel && p.moved < 12 && p.t < 320; if (p.owner) { p.owner.up?.(p, cancel); if (tap) p.owner.tap?.(p); } else { send('up', p, cancel); if (tap) send('tap', p); } };
+  const end = (e, cancel) => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(p.id); p.t = (e.timeStamp || performance.now()) - p.t0; const tap = !cancel && p.moved < 12 && p.t < 320; if (p.owner) { p.owner.up?.(p, cancel); if (tap) p.owner.tap?.(p); } else { send('up', p, cancel); if (tap) send('tap', p); } };
   addEventListener('pointerup', e => end(e)); addEventListener('pointercancel', e => end(e, true));
   target.addEventListener('wheel', e => { if (ui(e)) return; e.preventDefault(); send('wheel', e.deltaY * (e.deltaMode ? 20 : 1)); }, { passive: false });
   addEventListener('contextmenu', e => { if (!ui(e)) e.preventDefault(); });
