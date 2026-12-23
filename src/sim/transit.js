@@ -36,7 +36,7 @@ export class Transit {
     } else if (t.st === 'run') {
       const goal = t.stn >= 0 ? this.stations[t.stn].x : t.dir * (END + 60), d = (goal - t.x) * t.dir, vm = t.stn >= 0 ? Math.sqrt(2 * ACC * Math.max(0, d)) + .12 : VT; t.v = Math.min(VT, vm, t.v + ACC * dt); for (const o of S.trains) if (o !== t && o.st !== 'off' && o.dir === t.dir) { const g = (o.x - t.x) * t.dir; if (g > 0 && g < 95) t.v = Math.min(t.v, Math.max(0, (g - 58) * .4)); } t.x += t.dir * Math.min(t.v * dt, t.stn >= 0 ? Math.max(0, d) : 99);
       if (t.stn >= 0 && d < .06) { t.x = goal; t.v = 0; t.st = 'stop'; t.dwell = 12; this.sim.emit({ type: 'trainArrive', station: t.stn, dir: t.dir }); } else if (t.stn < 0 && d < 1) { t.st = 'off'; t.side = t.dir > 0 ? 'E' : 'W'; t.dwell = 14; t.v = 0; }
-    } else { t.dwell -= dt; if (t.dwell <= 0) { this.sim.emit({ type: 'trainLeave', station: t.stn, dir: t.dir }); t.stn = this.next(t); t.st = 'run'; t.v = .1; } }
+    } else { t.dwell -= dt; if (t.waitFor > 0) { t.waitFor = t.cars.includes(S.player.veh) ? t.waitFor - dt : 0; if (t.waitFor > 0) t.dwell = Math.max(t.dwell, 3); } if (t.dwell <= 0) { this.sim.emit({ type: 'trainLeave', station: t.stn, dir: t.dir }); t.stn = this.next(t); t.st = 'run'; t.v = .1; } }
     const z = this.sim.city.map.rail.tracks.find(q => q.dir === t.dir).z; t.cars.forEach((id, k) => { const v = S.veh[id]; v.mode = t.st === 'off' ? 'off' : 'rail'; v.x = t.x - t.dir * (k - 1) * 16.4; v.y = t.st === 'off' ? -50 : t.y; v.z = z; v.yaw = -t.dir * Math.PI / 2; v.v = t.v; v.flags = VF.LIGHTS | (this.open(t) ? VF.DOORS : 0); });
   }
   next(t) { let b = -1, bd = 1e9; for (const s of this.stations) { const d = (s.x - t.x) * t.dir; if (d > 5 && d < bd) { bd = d; b = s.i; } } return b; }

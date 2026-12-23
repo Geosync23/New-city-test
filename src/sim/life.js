@@ -39,7 +39,7 @@ export function goSpot(sim, p, s) { travel(sim, p, s.node); p.q.push(['go', s.i]
 export function pay(sim, a, b, x) { x = Math.round(x * 100) / 100; a.money = Math.round((a.money - x) * 100) / 100; b.money = Math.round((b.money + x) * 100) / 100; return x; }
 
 // ---- the day ------------------------------------------------------------------------------------------------------------
-export function shiftNow(sim, p, lead = 0) { if (!p.shift) return 0; const t = hour(sim), [a, b] = p.shift, wd = (sim.S.day - 1) % 7; const on = d => p.job === 'pupil' || p.job === 'desk' || p.job === 'commuter' || p.job === 'teacher' ? d < 5 : p.dayOff !== d || (p.dayOff === wd && sim.S.day === 1 && false); if (t >= a - lead / 60 && t < b && on(wd)) return 1; if (b > 24 && t + 24 < b && on((wd + 6) % 7)) return 1; return 0; }
+export function shiftNow(sim, p, lead = 0) { if (!p.shift || sim.S.t < (p.offUntil || 0)) return 0; const t = hour(sim), [a, b] = p.shift, wd = (sim.S.day - 1) % 7; const on = d => p.job === 'pupil' || p.job === 'desk' || p.job === 'commuter' || p.job === 'teacher' ? d < 5 : p.dayOff !== d || (p.dayOff === wd && sim.S.day === 1 && false); if (t >= a - lead / 60 && t < b && on(wd)) return 1; if (b > 24 && t + 24 < b && on((wd + 6) % 7)) return 1; return 0; }
 const bedtime = (sim, p) => { const t = hour(sim); return t >= p.bed || t < Math.min(p.wake, 10) && t + 24 >= p.bed || t < p.wake && t < 11; };
 const CLOSED = 1e9;
 
