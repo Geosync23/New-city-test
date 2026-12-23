@@ -20,7 +20,7 @@ export async function createWorld(G) {
   const { renderer, scene, camera } = G, breathe = (p, t) => { G.ui?.loading?.(p, t); return new Promise(r => setTimeout(r, 0)); };
   renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false; camera.far = 1400; camera.near = 0.12;
   const sky = createSky(renderer, scene), townMap = bakeTownMap(), post = createPost(renderer), mat = makeTownMaterial(); await breathe(0.4, 'Paving the hills');
-  const group = new THREE.Group(); group.name = 'town'; group.matrixAutoUpdate = false; scene.add(group); const chunks = [], casters = [];
+  const group = new THREE.Group(); group.name = 'town'; group.matrixAutoUpdate = false; scene.add(group); const chunks = [], casters = []; let plates = null;
   const mesh = (b, o = {}) => { const m = new THREE.Mesh(b.geometry(), mat); m.castShadow = o.shadow !== false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.geometry.computeBoundingSphere(); group.add(m); m.userData.tris = b.tris; return m; };
   // ground
   { const b = new Builder(); b.bld[1] = 2; Gr.streets(b); mesh(b, { shadow: false }); } { const b = new Builder(); Gr.bridges(b); Gr.railings(b); casters.push(mesh(b)); }
@@ -30,7 +30,7 @@ export async function createWorld(G) {
     const list = MAP.buildings.filter(h => !h.enter && h.kind !== 'landmark' && h.id !== 'markethall' && h.x > q.x0 && h.x < q.x1 && h.z > q.z0 && h.z < q.z1); if (!list.length) continue;
     const hi = new Builder(), lo = new Builder(); for (const h of list) { Tw.house(hi, h); Tw.houseFar(lo, h); } const c = { q, hi: mesh(hi), lo: mesh(lo), near: false }; c.hi.visible = false; chunks.push(c); casters.push(c.lo); await breathe(0.5 + chunks.length * 0.008, 'Raising the houses');
   }
-  { const b = new Builder(); Tw.plates(b); mesh(b, { shadow: false }); }
+  { const b = new Builder(); Tw.plates(b); plates = mesh(b, { shadow: false }); }
   { const b = new Builder(); for (const h of MAP.buildings) if (h.kind === 'landmark' || h.id === 'markethall') Tw.landmark(b, h); casters.push(mesh(b)); }
   for (const h of MAP.buildings) if (h.enter && !h.open) { const b = new Builder(); Tw.special(b, h.id); casters.push(mesh(b)); } await breathe(0.65, 'Planting trees');
   const trees = createTrees(scene), parts = [], ctx = { G, scene, group, mesh, mat, casters, sky, townMap, MAP, U };
@@ -55,7 +55,7 @@ export async function createWorld(G) {
     render() {
       camera.updateMatrixWorld(); const c = camera.position; v.set(c.x - focus.x, 0, c.z - focus.z).normalize(); U.uCamH.value.set(v.x, v.z);
       for (const k of chunks) { const d = Math.hypot(Math.max(k.q.x0 - c.x, c.x - k.q.x1, 0), Math.max(k.q.z0 - c.z, c.z - k.q.z1, 0), Math.max(0, c.y - 40) * 0.6); if (d < q.near) k.near = true; else if (d > q.near + 12) k.near = false; k.hi.visible = k.near; k.lo.visible = !k.near; }
-      trees.update(camera, focus, q.tree, 520); U.uFog.value.x = 120; U.uFog.value.y = 900; const dist = c.distanceTo(focus); sky.near(focus, Math.min(q.r + 26, Math.max(G.cam?.inside ? 16 : q.r * 0.7, dist * 1.1)), q.sh);
+      plates.visible = c.y - focus.y < 12 && c.distanceTo(focus) < 40; trees.update(camera, focus, q.tree, 520); U.uFog.value.x = 120; U.uFog.value.y = 900; const dist = c.distanceTo(focus); sky.near(focus, Math.min(q.r + 26, Math.max(G.cam?.inside ? 16 : q.r * 0.7, dist * 1.1)), q.sh);
       for (const p of parts) p.render?.(camera, focus, q); renderer.info.reset(); renderer.shadowMap.autoUpdate = true; const iso = G.cam?.mode === 'iso'; post.render(scene, camera, dist, iso ? Math.max(9, dist * 0.42) : 400, G.cam?.inside ? 1 : iso ? 0 : 0.6, null); W.stats = { calls: renderer.info.render.calls, tris: renderer.info.render.triangles };
     },
     /** first floor or ground under a ray that the cutaway leaves visible */

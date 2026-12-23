@@ -79,7 +79,7 @@ const FRAG = /* glsl */`
     if(inn > 0.5) em += uIn*0.20*fz*refl; else {
     vec3 sk = dlSky(r, 1.0); float hz = smoothstep(0.02,0.22, r.y + (texture2D(uNoise, vec2(atan(r.x,r.z)*0.9,0.3)).g-0.5)*0.22); sk = mix(mix(vec3(0.20,0.17,0.15),vec3(0.02,0.022,0.035),uNight), sk, hz);
     em += sk*fz*refl*(m==13?1.0:0.95)*mix(0.35,1.0,ao); if(m==13) em += uLampC*uLampK*tw.r*0.10; } }
-  em += col*(inn > 0.5 ? dlRoomLight(dlNW, vdir, m==5 ? 0.42 : ro < 0.6 ? 0.16 : 0.0)*ao : dlLampLight(tw, dlW, dlNW)*ao);
+  em += col*(inn > 0.5 ? dlRoomLight(dlW, dlNW, vdir, m==5 ? 0.42 : ro < 0.6 ? 0.16 : 0.0)*ao : dlLampLight(tw, dlW, dlNW)*ao);
   dlInn = inn; dlAO = ao; dlRo = ro; dlMe = me; dlEm = em; dlBump = bump; diffuseColor.rgb = col;
 }
 `;
@@ -107,7 +107,7 @@ export function makeTownMaterial({ inst = false, cut = true } = {}) {
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared(), pick('uAgg', 'uCrack', 'uLit', 'uBld'));
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VPARS}`).replace('#include <beginnormal_vertex>', 'dlCity(); vec3 objectNormal = dlN;').replace('#include <begin_vertex>', 'vec3 transformed = dlP;');
-    s.fragmentShader = sunHook(s.fragmentShader)
+    s.fragmentShader = sunHook(s.fragmentShader).replace('dlFar(dlW, dlNW);', 'dlFar(dlW, dlNW)*(1.0-0.6*dlInn);')
       .replace('#include <common>', `#include <common>
       uniform sampler2D uNoise, uAgg, uCrack, uBld; uniform float uTime, uNight, uLit;
       varying vec3 dlW, dlNW; varying vec4 vCol; varying vec2 vUV; flat varying float vCode, vB, vFlag, vId; float dlAO, dlRo, dlMe, dlInn; vec3 dlEm; vec2 dlBump;

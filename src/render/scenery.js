@@ -15,7 +15,7 @@ export function outer(x, z) {
   const u = z * L / (L + Math.max(0, Math.abs(x) - L)), ca = Math.abs(x) > L ? S((Math.abs(u - 157.5) < 6.6 ? 1 : 0)) : 0; if (ca && h > -1) h = -1; return h;
 }
 export function createScenery({ mesh, casters }) {
-  const b = new Builder(), r = rng(21), P = []; const add = v => P.push(v); for (let k = 0; k <= 40; k++) add(-L + 2 * L * k / 40); for (const v of [100, 111, 129, 140, 150.8, 151.2, 157.5, 163.8, 164.2]) add(v); P.sort((p, q) => p - q);
+  const b = new Builder(), r = rng(21), P = []; const add = v => P.push(v); for (let k = 0; k <= 40; k++) add(-L + 2 * L * k / 40); for (const v of [64, 69, 73, 78, 83, 87, 92, 100, 111, 129, 140, 150.8, 151.2, 157.5, 163.8, 164.2]) add(v); P.sort((p, q) => p - q);
   const R = [0, 5, 12, 22, 36, 55, 80, 112, 116, 122, 150, 200, 270, 360, 480, 640, 860];
   const sides = [(u, d) => [u * (L + d) / L, -(L + d)], (u, d) => [(L + d), u * (L + d) / L], (u, d) => [-u * (L + d) / L, (L + d)], (u, d) => [-(L + d), -u * (L + d) / L]];
   const water = new Builder(); water.col(0x2b6a63, C.WATER);
