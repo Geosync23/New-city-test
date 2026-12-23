@@ -25,12 +25,13 @@ export function createBus() {
 }
 export function createSave(key = 'newcity1') {
   let mem = {}; try { mem = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch { }
+  let town = null; try { town = JSON.parse(localStorage.getItem(key + ':sim') || 'null') || mem.sim || null; } catch { } delete mem.sim;   // the town is large: its own drawer, written only when it changes
   let t = 0; const flush = () => { t = 0; try { localStorage.setItem(key, JSON.stringify(mem)); } catch { } };
   try { addEventListener('pagehide', flush); } catch { }
   return {
-    get: (k, d) => k in mem ? structuredClone(mem[k]) : d,
-    set(k, v) { mem[k] = v; if (!t) t = setTimeout(flush, 400); }, flush,
-    clear() { mem = {}; flush(); }, get empty() { return !Object.keys(mem).length; },
+    get: (k, d) => k === 'sim' ? (town ?? d) : k in mem ? structuredClone(mem[k]) : d,
+    set(k, v) { if (k === 'sim') { town = v; try { localStorage.setItem(key + ':sim', JSON.stringify(v)); } catch { } return; } mem[k] = v; if (!t) t = setTimeout(flush, 400); }, flush,
+    clear() { mem = {}; town = null; try { localStorage.removeItem(key + ':sim'); } catch { } flush(); }, get empty() { return !Object.keys(mem).length; },
   };
 }
 export const el = (tag, cls, html, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; parent?.append(e); return e; };

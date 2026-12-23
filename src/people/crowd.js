@@ -6,7 +6,7 @@ import { POSES, SEATED, MOVING, strideLen, clamp, ss } from './poses.js';
 import { ANIM, PROP } from './anims.js';
 import { buildPerson, CONST_COLORS } from './mesh.js';
 
-const BW = NB * 3 + 3, PER = 8, LW = 16, GROUPS = [[0, 1, 2], [3, 4, 6], [5, 7], [8]];
+const BW = NB * 3 + 3, PER = 8, LW = 16;
 const MOOD = { neutral: [0.25, 0, 0], happy: [0.9, 0.25, 0.1], sad: [-0.7, -0.5, 0.9], surprised: [0.1, 1, 0], cross: [-0.45, -0.9, -0.7], love: [1, 0.5, 0.2], wink: [0.9, 0.3, 0], tired: [-0.1, -0.25, 0.4] };
 const DECL = /* glsl */`
 attribute vec4 aSkin; attribute vec3 aPart; attribute vec2 aFat; attribute vec2 iRow;
@@ -21,17 +21,17 @@ const SKIN = /* glsl */`
 bool ppOff = ppHidden(); mat4 ppA = ppM(int(aSkin.x+0.5)); if(aSkin.z > 0.001) ppA = ppA*(1.0-aSkin.z) + ppM(int(aSkin.y+0.5))*aSkin.z;
 vec4 ppX = ppL(15); vec3 ppPos = position; ppPos.xz += aFat*ppX.x;
 `;
-/** split into category groups so that nobody pays for hats they do not wear */
-function split(g, cats) {
-  const p = g.attributes.aPart.array, idx = g.index.array, map = new Int32Array(p.length / 3).fill(-1), keep = [], I = [];
-  for (let i = 0; i < idx.length; i += 3) if (cats.includes(p[idx[i] * 3])) for (let k = 0; k < 3; k++) { const v = idx[i + k]; if (map[v] < 0) { map[v] = keep.length; keep.push(v); } I.push(map[v]); }
-  const o = new THREE.InstancedBufferGeometry(); for (const n in g.attributes) { const a = g.attributes[n], s = a.itemSize, d = new Float32Array(keep.length * s); keep.forEach((v, i) => { for (let k = 0; k < s; k++) d[i * s + k] = a.array[v * s + k]; }); o.setAttribute(n, new THREE.BufferAttribute(d, s)); }
-  o.setIndex(I); return o;
+const GEO = {}, geo = q => GEO[q] ||= buildPerson(q), TIERS = [4, 8, 14], REACH = [5, 14, 27], SLOTS = 26;   // how many people in full, good and light detail; everybody else is a small figure
+/** only what this person wears: hidden variants cost nothing */
+function dress(q, look, has) {
+  const g = geo(q), p = g.attributes.aPart.array, idx = g.index.array, on = [0, look[0], look[1], look[2], look[3], look[4], look[5], look[6], has], map = new Map(), I = [];
+  for (let i = 0; i < idx.length; i += 3) { const v = idx[i] * 3, c = p[v]; if (c && !((p[v + 1] >> on[c]) & 1)) continue; for (let k = 0; k < 3; k++) { let n = map.get(idx[i + k]); if (n === undefined) { n = map.size; map.set(idx[i + k], n); } I.push(n); } }
+  const o = new THREE.InstancedBufferGeometry(); for (const n in g.attributes) { const a = g.attributes[n], s = a.itemSize, d = new Float32Array(map.size * s); for (const [v, m] of map) for (let k = 0; k < s; k++) d[m * s + k] = a.array[v * s + k]; o.setAttribute(n, new THREE.BufferAttribute(d, s)); }
+  o.setIndex(I); o.setAttribute('iRow', new THREE.InstancedBufferAttribute(new Float32Array(2), 2)); o.instanceCount = 1; o.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); return o;
 }
-let GEO = null; const geos = () => GEO ||= [0, 1, 2].map(q => { const g = buildPerson(q); return GROUPS.map(c => split(g, c)); });
 
 export function createCrowd(scene, { max = 480, patch = null, shadows = true } = {}) {
-  const ROWS = Math.ceil(max / PER), bones = new Float32Array(BW * PER * ROWS * 4), looks = new Float32Array(LW * max * 4), mk = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
+  const ROWS = Math.ceil((max + SLOTS) / PER), bones = new Float32Array(BW * PER * ROWS * 4), looks = new Float32Array(LW * max * 4), mk = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
   const tB = mk(bones, BW * PER, ROWS), tL = mk(looks, LW, max), uni = { uBones: { value: tB }, uLooks: { value: tL } }, fill = { value: new THREE.Vector3() };
   const pal = CONST_COLORS.map(h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }).join(',');
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, side: THREE.DoubleSide }); mat.name = 'people';
@@ -78,16 +78,15 @@ diffuseColor.rgb = ppc;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;')
       .replace('#include <opaque_fragment>', `{ float rim = pow(1.0-clamp(dot(normal, normalize(vViewPosition)),0.0,1.0), 3.0); outgoingLight += outgoingLight*rim*0.55 + diffuseColor.rgb*uFill*(0.62+0.5*normal.y+0.35*rim); }\n#include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'people5'; patch?.(mat);
-  const dep = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); dep.onBeforeCompile = s => { Object.assign(s.uniforms, uni); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DECL}`).replace('#include <begin_vertex>', `${SKIN}\nvec3 transformed = ppOff ? vec3(0.0,-1e4,0.0) : (ppA*vec4(ppPos,1.0)).xyz;`); }; dep.customProgramCacheKey = () => 'peopleD5';
+  mat.customProgramCacheKey = () => 'people6'; patch?.(mat);
+  const dep = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); dep.onBeforeCompile = s => { Object.assign(s.uniforms, uni); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DECL}`).replace('#include <begin_vertex>', `${SKIN}\nvec3 transformed = ppOff ? vec3(0.0,-1e4,0.0) : (ppA*vec4(ppPos,1.0)).xyz;`); }; dep.customProgramCacheKey = () => 'peopleD6';
   const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide, shadowSide: THREE.BackSide });   // shadow casters use the light body
   const group = new THREE.Group(); group.name = 'people'; scene.add(group);
-  // lists[lod][group]: instance rows. lod 3 = shadow only (low geometry)
-  const lists = [0, 1, 2, 3].map(q => GROUPS.map((_, k) => {
-    const src = geos()[q === 3 ? 0 : q][k], g = new THREE.InstancedBufferGeometry(); for (const n in src.attributes) g.setAttribute(n, src.attributes[n]); g.index = src.index;
-    const row = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); row.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iRow', row); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
-    const m = new THREE.Mesh(g, q === 3 ? ghost : mat); m.frustumCulled = false; m.matrixAutoUpdate = false; if (q === 3) { m.castShadow = shadows; m.customDepthMaterial = dep; } else m.receiveShadow = true; m.visible = false; group.add(m); return { g, m, row, n: 0 };
-  }));
+  // everybody far away in one draw, all shadows in another; the few people close by have a mesh each, cut to what they wear
+  const flock = (material, shadow) => { const src = geo(-1), g = new THREE.InstancedBufferGeometry(); for (const n in src.attributes) g.setAttribute(n, src.attributes[n]); g.index = src.index; const row = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); row.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iRow', row); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+    const m = new THREE.Mesh(g, material), o = { g, m, row, n: 0 }; m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; if (shadow) { m.castShadow = shadows; m.customDepthMaterial = dep; m.onBeforeShadow = () => { g.instanceCount = o.n; }; m.onBeforeRender = () => { g.instanceCount = 0; }; } else m.receiveShadow = true; group.add(m); return o; };
+  const tiny = flock(mat, false), ghosts = flock(ghost, true), slots = Array.from({ length: Math.min(SLOTS, max) }, (_, j) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.receiveShadow = true; m.visible = false; group.add(m); return { j, m, p: null, q: -1, key: '', used: 0 }; }), stock = new Map(); let built = 0;
+  function wearing(p, q) { const k = p.i + '|' + q + '|' + p.prop, c = stock.get(k); if (c && c.v === p.lookV) { c.t = frame; return c.g; } if (built > 0 && q < 2) return null; built++; if (c) c.g.dispose(); const o = p.i * LW * 4 + 52, g = dress(q, [looks[o], looks[o + 1], looks[o + 2], looks[o + 3], looks[o + 4], looks[o + 5], looks[o + 6]], p.prop); stock.set(k, { g, v: p.lookV, t: frame }); if (stock.size > 90) for (const [a, b] of stock) if (frame - b.t > 600) { b.g.dispose(); stock.delete(a); if (stock.size < 70) break; } return g; }
 
   const P = Array.from({ length: max }, () => null), pB = new Float32Array(NC), root = new Float32Array(12), frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere(new THREE.Vector3(), 1.4), body = { head: 1, chest: 1, hip: 1 };
   let clock = 0, frame = 0, detail = 1; const counts = { hero: 0, near: 0, far: 0, posed: 0 };
@@ -95,12 +94,12 @@ diffuseColor.rgb = ppc;`)
   function person(i) {
     const r = Math.sin(i * 91.7 + 3) * 43758.5453, a = r - Math.floor(r), q = Math.sin(i * 47.3 + 9) * 23421.631, b = q - Math.floor(q);
     return P[i] ||= { i, on: false, x: 0, y: 0, z: 0, yaw: 0, m: null, anim: 0, prev: -1, mix: 1, t: a * 50, t0: 0, prop: 0, seat: 0.46, sp: 0, vs: 0, turn: 0, look: null, id: a, k: { ph: a, v: 0, r: a, r2: b, bounce: 1, slouch: 0, seat: 0.46, prop: 0, turn: 0, sitting: false }, pose: new Float32Array(NC), loc: new Float32Array(NB * 12), F: new Float32Array(8), s: null,
-      ly: 0, lp: 0, gaze: [0, 0], gt: a * 3, blink: 0, bt: 1 + b * 4, mood: 'neutral', f: [0.2, 0, 0], talk: 0, talking: false, open: 0, hero: false, lastDraw: -9, fade: 0.22, lean: [0, 0], air: 0, squash: 1, extra: null, wink: 0, step: 0, onStep: null, oneT: -1, speedK: 1 };
+      ly: 0, lp: 0, gaze: [0, 0], gt: a * 3, blink: 0, bt: 1 + b * 4, mood: 'neutral', f: [0.2, 0, 0], talk: 0, talking: false, open: 0, hero: false, lastDraw: -9, fade: 0.22, lean: [0, 0], air: 0, squash: 1, extra: null, wink: 0, step: 0, slot: -1, onStep: null, oneT: -1, speedK: 1 };
   }
   function setLook(i, L) {
     const p = person(i), o = i * LW * 4; p.lookData = L; const cs = [L.skin, L.hair, L.top, L.sleeve, L.bottom, L.shin, L.shoes, L.accent, L.inner ?? 0xf5efe2, L.hatc, L.lip, L.eye, L.thigh]; cs.forEach((c, k) => put(o + k * 4, c ?? 0x888888));
     looks.set([L.topKind, L.bottomKind, L.hairShown ?? L.hairStyle, L.hat], o + 52); looks.set([L.glasses, L.beard, L.extra, L.pattern], o + 56); looks.set([L.girth, 0, L.topKind === 6 ? 1 : 0, 0], o + 60);
-    p.k.bounce = L.bounce; p.k.slouch = L.slouch; p.h = L.height; p.body = { head: L.head * 1.13, chest: L.chest * (1 + Math.max(0, L.girth) * 0.05), hip: L.hip }; p.has = [true, true, !!(L.glasses || L.extra)]; p.k.r2 = p.k.r2; tL.needsUpdate = true; return p;
+    p.k.bounce = L.bounce; p.k.slouch = L.slouch; p.h = L.height; p.body = { head: L.head * 1.13, chest: L.chest * (1 + Math.max(0, L.girth) * 0.05), hip: L.hip }; p.lookV = (p.lookV || 0) + 1; tL.needsUpdate = true; return p;
   }
   function set(i, x, y, z, yaw, anim, speed = 0, prop = 0, seat = 0) {
     const p = person(i); if (!p.on) { p.on = true; p.x = x; p.z = z; p.anim = -1; } p.x = x; p.y = y; p.z = z; p.yaw = yaw; play(p, anim, p.fade); p.sp = speed; p.prop = prop; if (seat) p.seat = seat; else p.seat = anim === ANIM.sleep || anim === ANIM.bench ? 0.55 : 0.46; return p;
@@ -132,27 +131,35 @@ diffuseColor.rgb = ppc;`)
     const F = p.F; F[0] = blink; F[1] = sm; F[2] = p.open; F[3] = p.prop; F[4] = p.gaze[0]; F[5] = p.gaze[1]; F[6] = br; F[7] = ti;
   }
 
-  const add = (g, i, j) => { g.row.array[g.n * 2] = i; g.row.array[g.n * 2 + 1] = j; g.n++; };
-  /** dt seconds; camera decides detail. focus: optional point to always keep detailed */
-  function update(dt, camera) {
-    clock += dt; frame++; camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); const e = camera.matrixWorld.elements, cx = e[12], cy = e[13], cz = e[14], zoom = camera.isPerspectiveCamera ? Math.tan(camera.fov * Math.PI / 360) * 2 : 0.05;
-    for (const l of lists) for (const g of l) g.n = 0; counts.hero = counts.near = counts.far = counts.posed = 0; let nv = 0;
+  const add = (g, i, j) => { g.row.array[g.n * 2] = i; g.row.array[g.n * 2 + 1] = j; g.n++; }, close = []; let sees = null;
+  function write(p, j) {   // root of the person, then every bone into row j
+    const H = p.h || 1; if (p.m) { const m = p.m.matrixWorld.elements; for (let r = 0; r < 3; r++) { root[r * 4] = m[r] * H; root[r * 4 + 1] = m[4 + r] * H; root[r * 4 + 2] = m[8 + r] * H; root[r * 4 + 3] = m[12 + r]; } } else { const c = Math.cos(p.yaw) * H, s = Math.sin(p.yaw) * H; root[0] = c; root[1] = 0; root[2] = s; root[3] = p.x; root[4] = 0; root[5] = H; root[6] = 0; root[7] = p.y; root[8] = -s; root[9] = 0; root[10] = c; root[11] = p.z; }
+    const at = j * BW * 4; place(p.loc, root, bones, at); for (let c = 0; c < 8; c++) bones[at + NB * 12 + c] = p.F[c];
+  }
+  /** dt seconds; camera decides detail; focus = the point shadows are about */
+  function update(dt, camera, focus) {
+    clock += dt; frame++; built = 0; camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); const e = camera.matrixWorld.elements, cx = e[12], cy = e[13], cz = e[14], zoom = camera.isPerspectiveCamera ? Math.tan(camera.fov * Math.PI / 360) * 2 : 0.05, fx = focus ? focus.x : cx, fz = focus ? focus.z : cz;
+    tiny.n = ghosts.n = 0; counts.hero = counts.near = counts.far = counts.tiny = counts.posed = 0; close.length = 0; let nv = slots.length;
     for (let i = 0; i < max; i++) {
       const p = P[i]; if (!p || !p.on || !p.lookData) continue; if (p.m) { const m = p.m.matrixWorld.elements; p.x = m[12]; p.y = m[13]; p.z = m[14]; p.yaw = Math.atan2(m[8], m[10]); }
-      const d = Math.hypot(p.x - cx, p.y + 1 - cy, p.z - cz) * zoom; sph.center.set(p.x, p.y + 0.9, p.z); const seen = frustum.intersectsSphere(sph), sh = d < 34; if (!seen && !(sh && frustumNear(p, 9))) { p.acc = (p.acc || 0) + dt; p.t += dt; if (!p.onStep) continue; }
-      const px = p.hero || d < 5 * detail ? 2 : d < 14 * detail ? 1 : 0; p.acc = (p.acc || 0) + dt; const skip = p.hero ? 1 : d < 12 ? 1 : d < 30 ? 2 : 3;
-      if (p.lastDraw < frame - 6 || (frame + i) % skip === 0 || p.mix < 1 && d < 25) { const h = Math.min(p.acc, 0.1); p.acc = 0; animate(p, h); counts.posed++; p.dirty = true; if (px || p.talking) face(p, h); else { const F = p.F; F[0] = p.anim === ANIM.sleep ? 1 : 0; F[1] = 0.25; F[2] = 0; F[3] = p.prop; } const M = solve(p.pose, p.body, p.prop, p.loc, 0); p.after?.(M); }
-      p.lastDraw = frame; const H = p.h || 1;
-      if (p.m) { const m = p.m.matrixWorld.elements; for (let r = 0; r < 3; r++) { root[r * 4] = m[r] * H; root[r * 4 + 1] = m[4 + r] * H; root[r * 4 + 2] = m[8 + r] * H; root[r * 4 + 3] = m[12 + r]; } } else { const c = Math.cos(p.yaw) * H, s = Math.sin(p.yaw) * H; root[0] = c; root[1] = 0; root[2] = s; root[3] = p.x; root[4] = 0; root[5] = H; root[6] = 0; root[7] = p.y; root[8] = -s; root[9] = 0; root[10] = c; root[11] = p.z; }
-      const j = nv++, at = j * BW * 4; place(p.loc, root, bones, at); for (let c = 0; c < 8; c++) bones[at + NB * 12 + c] = p.F[c];
-      if (seen) { const L = lists[px]; add(L[0], i, j); add(L[1], i, j); if (p.has[2] && (px || d < 40)) add(L[2], i, j); if (p.prop) add(L[3], i, j); px === 2 ? counts.hero++ : px ? counts.near++ : counts.far++; }
-      if (sh) { const L = lists[3]; add(L[0], i, j); add(L[1], i, j); if (p.prop) add(L[3], i, j); }
+      const D = Math.hypot(p.x - cx, p.y + 1 - cy, p.z - cz), d = D * zoom; sph.center.set(p.x, p.y + 0.9, p.z); let seen = D < 160 && frustum.intersectsSphere(sph); if (seen && !p.hero && sees && !sees(p.x, p.y, p.z)) seen = false; const sh = Math.hypot(p.x - fx, p.z - fz) < 25 && (seen || frustumNear(p, 9));
+      p.acc = (p.acc || 0) + dt; if (!seen && !sh && !p.onStep) { p.t += dt; continue; }
+      const skip = p.hero ? 1 : d < 12 ? 1 : d < 30 ? 2 : 3; p.d = d - (p.slot >= 0 ? 0.8 : 0) - (p.hero ? 100 : 0);
+      if (p.lastDraw < frame - 6 || (frame + i) % skip === 0 || p.mix < 1 && d < 25) { const h = Math.min(p.acc, 0.1); p.acc = 0; animate(p, h); counts.posed++; if (d < REACH[1] || p.talking || p.hero) face(p, h); else { const F = p.F; F[0] = p.anim === ANIM.sleep ? 1 : 0; F[1] = 0.25; F[2] = 0; F[3] = p.prop; } const M = solve(p.pose, p.body, p.prop, p.loc, 0); p.after?.(M); }
+      p.lastDraw = frame; p.sh = sh; if (seen && (d < REACH[2] * detail || p.hero)) close.push(p); else if (seen || sh) { const j = nv++; write(p, j); if (seen) { add(tiny, i, j); counts.tiny++; } if (sh) add(ghosts, i, j); }
     }
-    for (const l of lists) for (const g of l) { g.g.instanceCount = g.n; g.m.visible = g.n > 0; if (g.n) { g.row.clearUpdateRanges(); g.row.addUpdateRange(0, g.n * 2); g.row.needsUpdate = true; } } for (let r = 0; r * PER < nv; r++) tB.addUpdateRange(r * PER * BW * 4, Math.min(PER, nv - r * PER) * BW * 4); if (nv) tB.needsUpdate = true;
+    close.sort((a, b) => a.d - b.d); let k0 = 0, k1 = 0, k2 = 0;
+    for (const p of close) {
+      let q = p.hero || (p.d < REACH[0] * detail && k0 < TIERS[0]) ? 2 : p.d < REACH[1] * detail && k1 < TIERS[1] ? 1 : k2 < TIERS[2] ? 0 : -1; let g = null, s = null; if (q >= 0) { s = slots[p.slot]; if (!s || s.p !== p) { s = slots.find(o => !o.p || o.used < frame - 1); if (s) { if (s.p) s.p.slot = -1; s.p = p; p.slot = s.j; } } if (s) { g = wearing(p, q); if (!g && s.q >= 0 && s.owner === p.i) g = s.m.geometry; } }
+      if (g && s) { q === 2 ? k0++ : q ? k1++ : k2++; s.used = frame; s.q = q; if (s.m.geometry !== g || s.owner !== p.i) { s.m.geometry = g; s.owner = p.i; const a = g.attributes.iRow; if (a.array[0] !== p.i || a.array[1] !== s.j) { a.array[0] = p.i; a.array[1] = s.j; a.needsUpdate = true; } } write(p, s.j); q === 2 ? counts.hero++ : q ? counts.near++ : counts.far++; if (p.sh) add(ghosts, p.i, s.j); }
+      else { if (s && s.p === p && s.used < frame) { s.p = null; p.slot = -1; } const j = nv++; write(p, j); add(tiny, p.i, j); counts.tiny++; if (p.sh) add(ghosts, p.i, j); }
+    }
+    for (const s of slots) { const on = s.used === frame; s.m.visible = on; if (!on && s.p) { s.p.slot = -1; s.p = null; } }
+    for (const g of [tiny, ghosts]) { g.g.instanceCount = g.n; g.m.visible = g.n > 0; if (g.n) { g.row.clearUpdateRanges(); g.row.addUpdateRange(0, g.n * 2); g.row.needsUpdate = true; } } for (let r = 0; r * PER < nv; r++) tB.addUpdateRange(r * PER * BW * 4, Math.min(PER, nv - r * PER) * BW * 4); if (nv) tB.needsUpdate = true;
   }
   const frustumNear = (p, r) => { sph.radius = r; const k = frustum.intersectsSphere(sph); sph.radius = 1.4; return k; };
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   function pick(ray, maxD = 80) { let best = -1, bd = maxD; for (const p of P) { if (!p?.on || p.lastDraw < frame - 1) continue; tmp.set(p.x, p.y + 0.9, p.z); const t = tmp2.copy(tmp).sub(ray.origin).dot(ray.direction); if (t < 0 || t > bd) continue; tmp2.copy(ray.direction).multiplyScalar(t).add(ray.origin).sub(tmp); if (Math.hypot(tmp2.x, tmp2.z) < 0.42 + t * 0.006 && Math.abs(tmp2.y) < 1.05) { best = p.i; bd = t; } } return best; }
-  return { group, material: mat, fill: fill.value, person, setLook, set, hide, play, update, pick, counts, setDetail: d => { detail = d; }, list: P, dispose() { group.removeFromParent(); tB.dispose(); tL.dispose(); mat.dispose(); } };
+  return { set sees(f) { sees = f; }, group, material: mat, fill: fill.value, person, setLook, set, hide, play, update, pick, counts, setDetail: d => { detail = d; }, list: P, dispose() { group.removeFromParent(); tB.dispose(); tL.dispose(); mat.dispose(); } };
 }
 void ss; void PROP;

@@ -40,7 +40,7 @@ export async function createLife(G) {
       }
       const P = G.player?.pos; if (P) { eye.x = P.x; eye.y = P.y + 1.5; eye.z = P.z; }
       { const h = G.clock.min / 60, dark = h < 5 || h > 21 ? 1 : h < 7 ? (7 - h) / 2 : h > 18 ? (h - 18) / 3 : 0, f = dark * (G.player?.room && !G.player.room.startsWith?.('roof') ? 0.10 : 0.20) + (life.glow || 0); crowd.fill.set(f * 1.05, f * 0.84, f * 0.62); }
-      crowd.update(dt, G.camera);
+      if (!life.seen && G.world?.sees) { life.seen = 1; crowd.sees = (x, y, z) => G.world.sees(x, y, z, 0.5, 1.9); } crowd.update(dt, G.camera, G.cam?.focus);
     },
   };
   const eye = { x: 0, y: 0, z: 0 }; void THREE; void animId;

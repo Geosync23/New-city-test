@@ -71,6 +71,14 @@ export function buildPerson(q) {
     loft(rows, nx + 1, { closed: false });
   }
 
+  const pack = () => finishMesh(P, I);
+  if (q < 0) {   // a figure for the distance: about 200 triangles, everything that reads as a silhouette
+    const s6 = 6, t0 = [[0.79, 0.12, 0.10, 0, 0.004, S.bottom, HI], [0.92, 0.15, 0.115, 0, 0.002, S.bottom, HI], [0.925, 0.152, 0.117, 0, 0.002, S.top, W(B.hips, B.chest, 0.1)], [1.20, 0.165, 0.122, 0, 0, S.top, CHS], [1.36, 0.12, 0.085, 0, 0.006, S.top, CHS]]; tube(t0, s6, { cap1: true });
+    for (const sg of [-1, 1]) { const U = sg < 0 ? B.armL : B.armR, x = sg * (J.shoulderX + 0.012), T = sg < 0 ? B.thighL : B.thighR, lx = sg * J.hipX; tube([[1.34, 0.045, 0.05, x, 0, S.top, W(U)], [1.055, 0.046, 0.046, x, 0, S.sleeve, W(U, U + 1, 0.5)], [0.80, 0.036, 0.040, x, 0, S.skin, W(U + 1)]], 3, { cap1: true }); tube([[0.86, 0.075, 0.085, lx, 0, S.thigh, W(T)], [0.475, 0.056, 0.06, lx, 0, S.shin, W(T, T + 1, 0.5)], [0.09, 0.05, 0.06, lx, 0, S.shin, W(T + 1)]], 4); box([lx, 0.045, -0.04], [0.045, 0.045, 0.11], S.shoes, W(T + 2)); }
+    { const rows = [], nu = 7; for (const [pol, off] of [[PI * 0.98, 0], [2.35, 0.004], [1.6, 0.012], [0.85, 0.016], [0.02, 0.016]]) { const R = []; for (let j = 0; j < nu; j++) { const az = j / nu * TAU, c = cos(az), hair = pol < 1 || (c < 0.45 && pol < 2); R.push({ p: skull(az, pol, off + (hair ? 0.012 : 0)), slot: hair ? S.hair : S.skin, w: HE }); } rows.push(R); } loft(rows, nu); }
+    on('bottom', [2, 5], () => tube([[0.56, 0.20, 0.175, 0, 0, S.bottom, W(B.skirt)], [0.94, 0.15, 0.12, 0, 0, S.bottom, HI]], s6)); on('bottom', 3, () => tube([[0.17, 0.23, 0.22, 0, 0, S.bottom, W(B.skirt)], [0.94, 0.15, 0.12, 0, 0, S.bottom, HI]], s6)); on('top', [4, 12], () => tube([[0.55, 0.195, 0.17, 0, 0, S.top, W(B.skirt)], [0.95, 0.158, 0.125, 0, 0, S.top, HI]], s6));
+    on('hat', [1, 2, 3, 4, 5, 6, 7, 9], () => tube([[1.64, 0.165, 0.18, 0, 0, S.hat, HE], [1.76, 0.11, 0.12, 0, 0, S.hat, HE]], s6, { cap1: true })); return pack();
+  }
   // ---- torso ----
   const ts = N(24, 14, 8), tr = (y, slot, o = {}, g = 0) => { const t = torso(y); return [y, t[1] + g, t[2] + g, 0, t[3], slot, tw(y), { fat: t[5], e: 2.5, ...o }]; };
   const under = a => 0.80 + 0.2 * abs(cos(a));   // darker below the arms
@@ -181,7 +189,10 @@ export function buildPerson(q) {
   R1(19, () => { rope([[0, 0, 0.02, 0.006], [0, 0.06, -0.24, 0.003]], S.white, PR, 5); blob([0, 0, 0.02], [0.011, 0.011, 0.018], S.wood, PR, { s: 0.6 }); });
   R1(20, () => { blob([0, -0.02, 0], [0.13, 0.075, 0.075], S.gold, PR); blob([-0.115, 0.055, -0.03], [0.052, 0.048, 0.048], S.gold, PR); for (const s of [-1, 1]) blob([-0.115 + s * 0.030, 0.100, -0.03], [0.012, 0.022, 0.008], S.gold, PR, { s: 0.5 }); rope([[0.12, -0.02, 0, 0.018], [0.18, -0.06, -0.03, 0.016], [0.17, -0.13, -0.05, 0.010]], S.gold, PR, 6); blob([-0.02, -0.045, -0.055], [0.06, 0.035, 0.030], S.white, PR, { s: 0.7 }); if (q) for (const s of [-1, 1]) blob([-0.115 + s * 0.018, 0.062, -0.076], [0.007, 0.009, 0.004], S.dark, PR, { s: 0.4 }); });
 
-  // ---- normals (merged where the position is shared), pack ----
+  return pack();
+}
+// normals (merged where the position is shared), pack
+function finishMesh(P, I) {
   const key = new Map(), acc = [], id = P.map(o => { const k = `${o.p.map(x => Math.round(x * 5e3))}|${o.cat}|${o.mask}|${o.w[0]}`; let i = key.get(k); if (i === undefined) { i = acc.length; key.set(k, i); acc.push([0, 0, 0]); } return i; });
   const a = [0, 0, 0], b = [0, 0, 0]; for (let i = 0; i < I.length; i += 3) { const A = P[I[i]].p, Q = P[I[i + 1]].p, R = P[I[i + 2]].p; for (let k = 0; k < 3; k++) { a[k] = Q[k] - A[k]; b[k] = R[k] - A[k]; } const n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; for (let k = 0; k < 3; k++) { const t = acc[id[I[i + k]]]; t[0] += n[0]; t[1] += n[1]; t[2] += n[2]; } }
   const n = P.length, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), sk = new Float32Array(n * 4), pt = new Float32Array(n * 3), ft = new Float32Array(n * 2);
