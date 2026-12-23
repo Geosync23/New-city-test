@@ -1,8 +1,8 @@
 // Path finding for tap-to-walk: a local grid search through real collision for short hops, the city's walking graph for long ones.
 class Heap { constructor() { this.a = []; } push(k, v) { const a = this.a; a.push([k, v]); let i = a.length - 1; while (i) { const p = (i - 1) >> 1; if (a[p][0] <= a[i][0]) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } } pop() { const a = this.a, r = a[0], l = a.pop(); if (a.length) { a[0] = l; let i = 0; for (; ;) { let m = i, c = 2 * i + 1; if (c < a.length && a[c][0] < a[m][0]) m = c; if (++c < a.length && a[c][0] < a[m][0]) m = c; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } } return r; } get size() { return this.a.length; } }
 export function createNav(map, space) {
-  const nav = map.nav || { nodes: [], edges: [] }, N = nav.nodes, adj = N.map(() => []);
-  for (const [a, b, kind] of nav.edges) { if (!N[a] || !N[b]) continue; const d = Math.hypot(N[a][0] - N[b][0], (N[a][1] - N[b][1]) * 1.5, N[a][2] - N[b][2]) * (kind === 'cross' ? 1.1 : 1); adj[a].push([b, d, kind]); adj[b].push([a, d, kind]); }
+  const nav = map.nav || { nodes: [], edges: [] }, N = nav.nodes, adj = map.findPath ? [] : N.map(() => []);
+  if (!map.findPath) for (const [a, b, kind] of nav.edges) { if (!N[a] || !N[b]) continue; const d = Math.hypot(N[a][0] - N[b][0], (N[a][1] - N[b][1]) * 1.5, N[a][2] - N[b][2]) * (kind === 'cross' ? 1.1 : 1); adj[a].push([b, d, kind]); adj[b].push([a, d, kind]); }
   const buckets = new Map(), bk = (x, z) => Math.floor(x / 20) * 1000 + Math.floor(z / 20);
   N.forEach((n, i) => { const k = bk(n[0], n[2]); if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(i); });
   function closest(p, n = 6) {
@@ -14,7 +14,7 @@ export function createNav(map, space) {
   function clear(a, b, r = 0.3) {
     probe.y = a.y; const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(d / 0.3));
     for (let i = 1; i <= n; i++) { const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n; const p = space.push(x, z, r, probe.y, probe.y + 1.6, 0.45); if (p[4] && Math.hypot(p[0] - x, p[1] - z) > 0.04) return false; const g = space.under(x, z, probe.y); if (g.y > probe.y + 0.45 || g.y < probe.y - 0.6) return false; probe.y = g.y; }
-    return Math.abs(probe.y - b.y) < 1.2;
+    return Math.abs(probe.y - b.y) < 0.6;
   }
   /** A* on a grid laid over real collision; finds a way around counters, cars, corners and up stairs */
   function local(a, b, size = 0.5, cap = 5200) {
@@ -33,17 +33,20 @@ export function createNav(map, space) {
   }
   function pull(path) { if (path.length < 3) return path; const out = [path[0]]; let i = 0; while (i < path.length - 1) { let j = Math.min(path.length - 1, i + 24); while (j > i + 1 && !clear(path[i], path[j])) j--; out.push(path[j]); i = j; } out.reached = path.reached; return out; }
   function graph(a, b) {
+    if (map.findPath) { const r = map.findPath(a, b); return r?.length ? r : null; }
     const S = closest(a), E = closest(b); if (!S.length || !E.length) return null; const goal = new Map(E), dist = new Map(), prev = new Map(), open = new Heap(); const h = i => Math.hypot(N[i][0] - b.x, N[i][2] - b.z);
     for (const [k, d] of S) { const w = d * 1.3; dist.set(k, w); open.push(w + h(k), k); } let end = -1, bd = 1e9;
     while (open.size) { const [f, i] = open.pop(); if (f >= bd) break; const di = dist.get(i); if (goal.has(i) && di + goal.get(i) * 1.3 < bd) { bd = di + goal.get(i) * 1.3; end = i; } for (const [j, w] of adj[i]) { const nd = di + w; if (nd < (dist.get(j) ?? 1e9)) { dist.set(j, nd); prev.set(j, i); open.push(nd + h(j), j); } } }
     if (end < 0) return null; const out = []; for (let i = end; i != null; i = prev.get(i)) out.push({ x: N[i][0], y: N[i][1], z: N[i][2], node: i }); return out.reverse();
   }
+  /** shorten a node path without skipping lifts, crossings of doors stay natural because clear() tests real walls */
+  function smoothPath(g) { const out = [g[0]]; let i = 0; while (i < g.length - 1) { let j = i + 1; if (!g[j].lift) for (let k = Math.min(g.length - 1, i + 9); k > j; k--) { let ok = true; for (let q = i + 1; q <= k; q++) if (g[q].lift || g[q].kind === 'cross') { ok = false; break; } if (ok && Math.hypot(g[k].x - g[i].x, g[k].z - g[i].z) < 30 && clear(g[i], g[k])) { j = k; break; } } out.push(g[j]); i = j; } return out; }
   /** list of points from a to b (a excluded) */
   function path(a, b) {
     a = { x: a.x, y: a.y, z: a.z }; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d < 40 && clear(a, b)) return Object.assign([{ ...b }], { reached: true });
     if (d < 28) { const l = pull(local(a, b)); if (l.reached) return Object.assign(l.slice(1), { reached: true }); }
-    const g = graph(a, b); if (g) {
-      while (g.length > 1 && Math.hypot(g[1].x - a.x, g[1].z - a.z) < 45 && clear(a, g[1])) g.shift(); while (g.length > 1 && clear(g[g.length - 2], b)) g.pop();
+    let g = graph(a, b); if (g) { g = smoothPath(g);
+      while (g.length > 1 && !g[1].lift && Math.hypot(g[1].x - a.x, g[1].z - a.z) < 45 && clear(a, g[1])) g.shift(); while (g.length > 1 && !g[g.length - 1].lift && clear(g[g.length - 2], b)) g.pop();
       const head = clear(a, g[0]) ? [] : pull(local(a, g[0], 0.5, 3000)).slice(1), e = g[g.length - 1], tail = clear(e, b) ? [{ ...b }] : pull(local(e, b)).slice(1); return Object.assign([...head, ...g, ...tail], { reached: true });
     }
     const l = pull(local(a, b, d > 40 ? 1 : 0.5, 9000)); return Object.assign(l.slice(1), { reached: l.reached });

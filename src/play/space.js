@@ -29,14 +29,18 @@ export function createSpace(map) {
   const groundY = map.groundY || (() => 0);
   const hit = { y: 0, room: null, floor: null };
   /** what is under the feet: the highest floor within reach, else the terrain. */
-  function under(x, z, y, step = 0.45) {
+  function scan(x, z, y, step, tol) {
     let best = -1e9, f = null;
-    for (const b of floors.near(x, z, 0.01)) {
-      if (b.off) continue; const u = lx(b, x, z), v = lz(b, x, z); if (Math.abs(u) > b.hx + 0.02 || Math.abs(v) > b.hz + 0.02) continue;
+    for (const b of floors.near(x, z, tol)) {
+      if (b.off) continue; const u = lx(b, x, z), v = lz(b, x, z); if (Math.abs(u) > b.hx + tol || Math.abs(v) > b.hz + tol) continue;
       const h = b.y0 + (b.y1 - b.y0) * clamp((v + b.hz) / (2 * b.hz)); if (h <= y + step && h > best) { best = h; f = b; }
     }
-    const g = groundY(x, z);
-    // inside a building the terrain does not exist; elsewhere the higher of the two carries
+    hit.y = best; hit.floor = f; return f;
+  }
+  function under(x, z, y, step = 0.45) {
+    let f = scan(x, z, y, step, 0.02), best = hit.y; const g = groundY(x, z);
+    // terrain ends at the walls: the strip under a threshold belongs to the floor behind it
+    if ((!f || best < y - 1.2) && (g > y + step || g < y - 0.3) && scan(x, z, y, step, 0.42) && hit.y > y - 1.2) { f = hit.floor; best = hit.y; }
     if (f && best > y - 1.2 && (f.room != null || best >= g - 0.05)) { hit.y = best; hit.floor = f; hit.room = f.room ?? null; return hit; }
     if (g <= y + step || !f) { hit.y = g; hit.floor = null; hit.room = null; return hit; }
     hit.y = best; hit.floor = f; hit.room = f.room ?? null; return hit;

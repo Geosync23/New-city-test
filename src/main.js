@@ -13,7 +13,7 @@ import { createDrive } from './play/driving.js';
 import { createStandin, standMap } from './play/standin.js';
 const Q = new URLSearchParams(location.search), $ = id => document.getElementById(id), errors = [], TEST = Q.has('test');
 const canvas = $('view'), hud = $('hud'), root = $('play'), veil = $('veil');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const G = window.G = { THREE, scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(50, 1, 0.1, 1400), renderer, canvas, hud, playRoot: root, clock: { day: 1, min: 480, rate: 1 }, bus: createBus(), save: createSave(), quality: 2, paused: false, goal: null, car: null, errors, query: Q, frame: { ms: 16, n: 0, cpu: 0 } };
 if (Q.has('fresh')) G.save.clear();
 async function load(name, path, make, fallback) {
@@ -29,13 +29,13 @@ async function boot() {
   G.ui = await load('ui', './ui/index.js', m => m.createUI(G), () => null); say(0.2, 'Laying out the streets'); G.sim = await load('sim', './sim/host.js', m => m.createSim(G), () => stand.sim(G.map)); say(0.35, 'Waking everybody up'); resize();
   G.world = await load('world', './render/index.js', m => m.createWorld(G), () => stand.world(G.map)); say(0.8, 'Putting the kettle on');
   if (!G.world.makeVehicle) await load('vehicles', './render/vehicles.js', m => { G.world.makeVehicle = m.makeVehicle; return true; }); G.life = await load('life', './life/index.js', m => m.createLife(G), () => null); let av = null; try { av = G.life?.makePerson?.(G.life.playerLook?.() || G.save.get('look', undefined)); } catch (e) { console.error('avatar', e); } G.player.setAvatar(av || stand.avatar());
-  await load('games', './play/games/index.js', m => { m.registerGames(G); return true; }); await load('places', './play/places.js', m => { G.places = m.createPlaces(G); return true; });
+  await load('bridge', './play/bridge.js', m => { G.bridge = m.createBridge(G); return true; }); await load('games', './play/games/index.js', m => { m.registerGames(G); return true; }); await load('places', './play/places.js', m => { G.places = m.createPlaces(G); return true; });
   try { await Promise.race([G.sim.ready, new Promise(r => setTimeout(r, 12000))]); } catch (e) { console.error(e); } start(); G.story = await load('story', './story/index.js', m => m.createStory(G), () => null); say(1, ''); resize(); G.ready = true;
   requestAnimationFrame(loop); setTimeout(() => veil.classList.add('off'), 120); G.bus.emit('ready', {});
-  if (Q.has('act')) G.act.start(Q.get('act'));
+  if (Q.has('act')) G.act.start(Q.get('act'), G.testArgs?.(Q.get('act')) || {});
 }
 function start() {
-  const S = G.map.spots, spot = id => Array.isArray(S) ? S.find(s => s.id === id) : S?.[id], sv = G.save.get('at', null), at = spot(Q.get('at')) || (Q.has('xz') ? (([x, z, y]) => ({ x: +x, z: +z, y: y ? +y : undefined }))(Q.get('xz').split(',')) : null) || (sv && isFinite(sv.x) ? sv : null) || spot('start') || spot('lobby.desk') || spot('flat.sofa') || { x: 0, z: 0 }; G.spot = spot; G.player.teleport(at);
+  const S = G.map.spots, spot = id => G.map.SPOT ? G.map.SPOT(id) : Array.isArray(S) ? S.find(s => s.id === id) : S?.[id], sv = G.save.get('at', null), at = spot(Q.get('at')) || (Q.has('xz') ? (([x, z, y]) => ({ x: +x, z: +z, y: y ? +y : undefined }))(Q.get('xz').split(',')) : null) || (sv && isFinite(sv.x) ? sv : null) || G.story?.startAt || spot('start') || spot('lobby.desk') || spot('flat.sofa') || { x: 0, z: 0 }; G.spot = id => spot(id); G.player.teleport(at);
   if (Q.has('min')) { G.clock.min = +Q.get('min'); }
 }
 let W = 0, H = 0, dpr = 1, res = 1; function resize() { W = innerWidth; H = innerHeight; if (!W || !H) return; const max = [1.0, 1.5, 2][G.quality]; dpr = Math.min(devicePixelRatio || 1, max) * res; G.camera.aspect = W / H; G.camera.updateProjectionMatrix(); if (G.world?.resize) G.world.resize(W, H, dpr); else { renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); } }
@@ -47,7 +47,7 @@ let last = 0, tSave = 0, lastMin = -1; function loop(now) { requestAnimationFram
 /** one game frame; tests call this directly */
 G.step = dt => {
   const t0 = performance.now(), P = G.player; if (G.paused) return; G.frame.n++;
-  guard('controls', G, () => G.controls.update(dt)); guard('drive', G, () => G.drive.update(dt, G.controls)); guard('player', G, () => P.update(dt, G.controls)); guard('act', G, () => G.act.update(dt)); guard('places', G, () => G.places?.update?.(dt)); guard('sim', G, () => G.sim.update(dt)); guard('life', G, () => G.life?.update?.(dt)); guard('world', G, () => G.world.update?.(dt)); guard('cam', G, () => G.cam.update(dt)); guard('interact', G, () => G.interact.update(dt)); guard('ui', G, () => G.ui?.update?.(dt)); guard('audio', G, () => G.audio?.update?.(dt)); guard('story', G, () => G.story?.update?.(dt));
+  guard('controls', G, () => G.controls.update(dt)); guard('drive', G, () => G.drive.update(dt, G.controls)); guard('player', G, () => P.update(dt, G.controls)); guard('act', G, () => G.act.update(dt)); guard('places', G, () => G.places?.update?.(dt)); guard('sim', G, () => G.sim.update(dt)); guard('life', G, () => G.life?.update?.(dt)); guard('bridge', G, () => G.bridge?.update?.(dt)); guard('world', G, () => G.world.update?.(dt)); guard('cam', G, () => G.cam.update(dt)); guard('interact', G, () => G.interact.update(dt)); guard('ui', G, () => G.ui?.update?.(dt)); guard('audio', G, () => G.audio?.update?.(dt)); guard('story', G, () => G.story?.update?.(dt));
   const m = Math.floor(G.clock.min); if (m !== lastMin) { lastMin = m; G.bus.emit('minute', { day: G.clock.day, min: m }); } if ((tSave += dt) > 4 && P.state === 'walk' && !P.frozen && !P.body.b.air) { tSave = 0; G.save.set('at', { x: P.pos.x, y: P.pos.y, z: P.pos.z, rot: P.yaw }); } G.frame.cpu = damp(G.frame.cpu, performance.now() - t0, 2, dt);
 };
 G.draw = () => { guard('render', G, () => { if (G.world.render) G.world.render(); else renderer.render(G.scene, G.camera); }); };

@@ -1,6 +1,7 @@
 // The player: owns the walking body, the avatar, carried things, the trolley, seats and tap-to-walk.
 import { clamp, damp, dampAngle, el, wrap } from './util.js';
 import { createBody, createWalker } from './body.js';
+const SURF = { wood: 'wood', parquet: 'wood', carpet: 'carpet', tile: 'tile', marble: 'tile', stone: 'stone', grass: 'grass', park: 'grass', path: 'stone', stairs: 'stone', concrete: 'stone', metal: 'metal' };
 export function createPlayer(G) {
   const { THREE } = G, V = THREE.Vector3, pos = new V(), vel = new V(), body = createBody(G.space, pos), walker = createWalker(), wish = { x: 0, z: 0, run: false };
   let seat = null, frozen = 0, held = null, heldStyle = null, mark = null, markT = 9, lookAt = null, stepSide = 0, anim = null;
@@ -21,14 +22,14 @@ export function createPlayer(G) {
     act(name, o = {}) { anim = name; p.actPose = o; if (name) p.avatar?.play?.(name, o); else p.avatar?.stop?.(); }, emote(n) { p.avatar?.play?.(n, { once: true }); G.bus.emit('emote', { name: n }); },
     hop() { if (p.state === 'sit') { p.stand(); return; } if (p.state === 'walk' && !p.frozen && !p.cart && !p.carry && body.hop()) G.audio?.play?.('whoosh', { vol: 0.25 }); }, setAvatar(a) { p.avatar?.root.removeFromParent(); p.avatar = a; G.scene.add(a.root); if (a.onStep !== undefined || true) a.onStep = step; if (held) p.hold(held, heldStyle); }, update, get wish() { return wish; },
   };
-  function step() { const b = body.b, r = b.room; let s = 'stone'; const k = G.map.surface?.(b.x, b.z, b.y); if (k) s = k; else if (r) s = 'wood'; G.audio?.play?.('step.' + s, { vol: 0.12 + p.speed * 0.045, rate: 0.93 + Math.random() * 0.14, pos }); }
+  function step() { const b = body.b, r = b.room; let s = 'stone'; if (r) s = SURF[G.map.roomById?.(r)?.floorMat] || 'wood'; else s = SURF[G.map.surfaceAt?.(b.x, b.z)] || 'stone'; G.audio?.play?.('step.' + s, { vol: 0.12 + p.speed * 0.045, rate: 0.93 + Math.random() * 0.14, pos }); }
   function room() { if (p.room !== body.b.room) { const from = p.room; p.room = body.b.room; G.bus.emit('room', { id: p.room, from }); } }
   function update(dt, ctl) {
     const b = body.b; markT += dt; const busy = p.frozen; wish.x = wish.z = 0; wish.run = false;
     if (p.state === 'walk') {
       const m = busy ? 0 : Math.hypot(ctl.x, ctl.z);
       if (m > 0.05) { walker.stop(); wish.x = ctl.x; wish.z = ctl.z; wish.run = ctl.run; p.want = null; } else if (walker.on && !(G.ui?.modal)) walker.step(b, dt, wish);
-      const load = p.cart ? 0.72 : p.carry ? 0.78 : 1; body.maxSpeed = load * (p.slow || 1); if (p.cart) p.cart.drive?.(dt, wish);
+      const load = p.cart ? 0.72 : p.carry ? 0.78 : 1; body.careful = walker.on; body.maxSpeed = load * (p.slow || 1); if (p.cart) p.cart.drive?.(dt, wish);
       const y0 = b.y; body.step(dt, wish.x, wish.z, wish.run && !(p.carry?.heavy)); if (p.want != null && Math.hypot(wish.x, wish.z) < 0.05) { body.yaw = dampAngle(body.yaw, p.want, 11, dt); if (Math.abs(wrap(p.want - body.yaw)) < 0.03) p.want = null; }
       if (body.landed > 2) { G.audio?.play?.('step.stone', { vol: 0.3, rate: 0.8 }); } vel.set(body.vx, (b.y - y0) / Math.max(dt, 1e-3), body.vz); p.yaw = body.yaw; p.speed = body.speed; p.visY = body.vis.x; room();
     } else { vel.set(0, 0, 0); p.speed = p.state === 'drive' ? p.speed : 0; p.visY = 0; }

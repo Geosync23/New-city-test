@@ -4,7 +4,7 @@ export const WALK = 1.9, JOG = 4.7;
 export function createBody(space, pos) {
   const b = { x: pos.x, y: pos.y, z: pos.z, r: 0.29, h: 1.6, air: false, g: pos.y, room: null, floor: null, hitN: null };
   const s = {
-    b, pos, vx: 0, vz: 0, vy: 0, yaw: 0, speed: 0, turn: 0, lean: { x: 0, v: 0 }, pitch: { x: 0, v: 0 }, vis: { x: 0, v: 0 }, phase: 0, airT: 0, vault: null, stuck: 0, maxSpeed: 1, landed: 0,
+    b, pos, vx: 0, vz: 0, vy: 0, yaw: 0, speed: 0, turn: 0, lean: { x: 0, v: 0 }, pitch: { x: 0, v: 0 }, vis: { x: 0, v: 0 }, phase: 0, airT: 0, vault: null, stuck: 0, maxSpeed: 1, landed: 0, careful: false,
     /** wish = world direction (length 0..1), run = jog allowed */
     step(dt, wx, wz, run) {
       const mag = Math.min(1, Math.hypot(wx, wz)); s.landed = 0; if (s.vault) return s.stepVault(dt);
@@ -15,7 +15,7 @@ export function createBody(space, pos) {
       const acc = (b.air ? 5 : top < 0.05 ? 24 : same ? 17 : 30) * dt, k = Math.min(1, acc / dl), ox = s.vx, oz = s.vz; s.vx += dvx * k; s.vz += dvz * k;
       const sp = Math.hypot(s.vx, s.vz), x0 = b.x, z0 = b.z, y0 = b.y;
       if (sp > 0.01) {
-        const free = space.walk(b, s.vx * dt, s.vz * dt);
+        const free = space.walk(b, s.vx * dt, s.vz * dt, { drop: s.careful || b.room != null ? 0.55 : 1.6 });
         if (!free && b.hitN) { const n = b.hitN, into = s.vx * n[0] + s.vz * n[1]; if (into < 0) { s.vx -= n[0] * into; s.vz -= n[1] * into; } if (run && sp > 3 && into < -2.2 && !b.air) s.tryVault(n[2], wx, wz); }
       } else { const g = space.under(b.x, b.z, b.y); if (!b.air) { b.g = g.y; b.room = g.room; b.floor = g.floor; } const p = space.push(b.x, b.z, b.r, b.y, b.y + b.h, 0.45); if (p[4]) { b.x = p[0]; b.z = p[1]; } }
       const moved = Math.hypot(b.x - x0, b.z - z0); s.stuck = sp > 0.6 && moved < sp * dt * 0.25 ? s.stuck + dt : 0; if (s.stuck > 0.1) { s.vx = damp(s.vx, 0, 8, dt); s.vz = damp(s.vz, 0, 8, dt); }
@@ -41,14 +41,15 @@ export function createBody(space, pos) {
 }
 /** follows a path: writes a wish vector into out, false when not walking */
 export function createWalker() {
-  let pts = null, i = 0, run = false, then = null, t = 0, lastD = 1e9;
+  let pts = null, i = 0, run = false, then = null, t = 0, lastD = 1e9, hold = false;
   const finish = ok => { const f = then; pts = null; then = null; f?.(ok); return false; };
   return {
-    get on() { return !!pts; }, get points() { return pts ? pts.slice(i) : []; }, get end() { return pts?.[pts.length - 1]; },
-    go(p, o = {}) { if (pts) finish(false); pts = p?.length ? p : null; i = 0; run = !!o.run; then = o.then || null; t = 0; lastD = 1e9; if (!pts) finish(false); }, stop() { if (pts) finish(false); },
+    onLift: null, get on() { return !!pts; }, get waiting() { return hold; }, get points() { return pts ? pts.slice(i) : []; }, get end() { return pts?.[pts.length - 1]; },
+    go(p, o = {}) { if (pts) finish(false); hold = false; pts = p?.length ? p : null; i = 0; run = !!o.run; then = o.then || null; t = 0; lastD = 1e9; if (!pts) finish(false); }, stop() { if (pts) finish(false); },
     step(b, dt, out) {
       for (; pts;) {
-        const p = pts[i], dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), last = i === pts.length - 1; const next = () => { i++; t = 0; lastD = 1e9; };
+        if (hold) return false; const p = pts[i]; if (p.lift && Math.abs(p.y - b.y) > 1 && this.onLift) { hold = true; const q = pts; this.onLift(p, ok => { if (pts !== q) return; hold = false; if (ok) { i++; t = 0; lastD = 1e9; if (i >= pts.length) finish(true); } else finish(false); }); return false; }
+        const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), last = i === pts.length - 1; const next = () => { i++; t = 0; lastD = 1e9; };
         if (d < (last ? 0.16 : run ? 0.55 : 0.35)) { if (last) return finish(true); next(); continue; }
         if (d < lastD - 0.02) { lastD = d; t = 0; } else if ((t += dt) > 0.9) { if (last) return finish(d < 1.3); next(); continue; }
         const slow = last ? clamp(d / (run ? 1.3 : 0.6), 0.22, 1) : 1; out.x = dx / d * slow; out.z = dz / d * slow; out.run = run; return true;
