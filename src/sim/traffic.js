@@ -2,7 +2,7 @@
 import { VEH, VF, VLEN } from './const.js';
 import { Curve, bezier, wrapA, yawOf } from './city.js';
 const WB = VLEN.map(l => l * .62), T = {}, T2 = {};
-const GREEN = 10, AMBER = 2, RED = 2, CYCLE = 2 * (GREEN + AMBER + RED);
+const GREEN = 13, AMBER = 2, RED = 2, CYCLE = 2 * (GREEN + AMBER + RED);
 
 export class Traffic {
   constructor(sim) { this.sim = sim; this.city = sim.city; this.v = sim.S.veh; this.obs = []; }
@@ -18,7 +18,8 @@ export class Traffic {
   lampLeft(n) { const c = (this.sim.t + n * 7) % CYCLE; return c < CYCLE / 2 ? GREEN - c : GREEN + CYCLE / 2 - c; }
   /** may a pedestrian step onto crossing x? */
   canCross(x, waited) {
-    const X = this.city.crossings[x], n = X.rn >= 0 ? this.city.rn[X.rn] : null; if (n?.lights) { const want = X.axis === 0 ? 3 : 0; if (this.lamp(X.rn) !== want || this.lampLeft(X.rn) < 4.6) { if (waited < 40) return false; } }
+    const X = this.city.crossings[x], n = X.rn >= 0 ? this.city.rn[X.rn] : null; if (n?.lights) { const want = X.axis === 0 ? 3 : 0; if (this.lamp(X.rn) !== want || this.lampLeft(X.rn) < 8) { if (waited < 45) return false; } }
+    else if (waited < 7) for (const [c] of X.conns) { const C = this.city.conns[c], v = this.city.lanes[C.from].q[0]; if (v && v.stuck > 4 && !(v.hold > 0) && this.city.lanes[C.from].len - v.s < 3 && this.nextConn(v) === c) return false; } // let a car that has waited long enough go first
     for (const [l, s] of X.lanes) for (const v of this.city.lanes[l].q) { const d = s - v.s - 1; if (d < -v.len - .5) continue; if (d < .5) { if (waited < 25 || v.v > .5) return false; } else if (v.v > .6 && d < v.v * v.v / 5 + 2.5) return false; }
     for (const [c, s] of X.conns) { const C = this.city.conns[c]; for (const v of C.q || []) if (s - v.s - 1 > -v.len - .5 && (v.v > .3 || waited < 25)) return false; for (const v of this.city.lanes[C.to].q) if (v.res === c && v.s - v.len + 1 < s - C.len + .5 && (v.v > .3 || waited < 25)) return false; for (const v of this.city.lanes[C.from].q) if (v.res === c && v.v > 1.5 && this.city.lanes[C.from].len - v.s < v.v * v.v / 5 + 2) return false; }
     const pc = this.obs[0]; if (pc && Math.abs(pc.v) > 1) { const mx = (X.a[0] + X.b[0]) / 2 - pc.x, mz = (X.a[2] + X.b[2]) / 2 - pc.z, f = mx * -Math.sin(pc.yaw) + mz * -Math.cos(pc.yaw), r = Math.abs(mx * Math.cos(pc.yaw) - mz * Math.sin(pc.yaw)); if (f > -4 && f < pc.v * 2.2 + 3 && r < 6) return false; }
