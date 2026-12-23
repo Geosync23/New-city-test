@@ -5,6 +5,6 @@
   "scripts": {
     "start": "node serve.mjs",
     "worker": "esbuild src/sim/worker.js --bundle --format=iife --minify --outfile=vendor/sim-worker.js",
-    "test": "node test/world/map.test.mjs && node test/sim/days.test.mjs && node test/sim/player.test.mjs"
+    "test": "node test/world/map.test.mjs && node test/sim/days.test.mjs && node test/sim/player.test.mjs && node test/sim/street.test.mjs && node test/sim/bundle.test.mjs"
   }
 }
