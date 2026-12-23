@@ -30,10 +30,10 @@ export async function createLife(G) {
     setQuality(q) { crowd.setDetail([0.6, 0.85, 1.15][q] || 1); for (const L of crowd.list) void L; },
     update(dt) {
       const S = G.sim, A = S?.people; if (A) {
-        if (dressed < (S.info?.people?.length || 0)) dress(); const n = Math.min(S.nPeople || 0, dressed), P = G.player?.pos, inside = G.player?.room, cx = G.camera.position.x, cz = G.camera.position.z; glance -= dt; near.length = 0;
+        if (dressed < (S.info?.people?.length || 0)) dress(); const n = Math.min(S.nPeople || 0, dressed), P = G.player?.pos, inside = G.player?.room, cx = G.camera.position.x, cz = G.camera.position.z; glance -= dt; near.length = 0; const vc = G.viewClear, blocks = (x, y, z) => { const a = vc.a, b = vc.b, dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = dx * dx + dz * dz || 1e-6; const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l)); const h = a.y + dy * t; return Math.hypot(a.x + dx * t - x, a.z + dz * t - z) < (vc.r || 0.5) && h > y - 0.3 && h < y + 2.1; };
         for (let i = 0; i < n; i++) {
           const o = i * 12; if (!A[o + 8]) { crowd.hide(i); continue; } const x = A[o], y = A[o + 1], z = A[o + 2]; if (A[o + 9] > 0 && !inside && (x - cx) ** 2 + (z - cz) ** 2 > 4900) { crowd.hide(i); continue; }
-          const p = crowd.set(i, x, y, z, A[o + 3], A[o + 5] | 0, A[o + 4], A[o + 6] | 0, A[o + 7]); const t = talkers.get(i); if (t) { p.look = t; p.hero = true; continue; }
+          if (vc && !talkers.has(i) && blocks(x, y, z)) { crowd.hide(i); continue; } const p = crowd.set(i, x, y, z, A[o + 3], A[o + 5] | 0, A[o + 4], A[o + 6] | 0, A[o + 7]); const t = talkers.get(i); if (t) { p.look = t; p.hero = true; continue; }
           const d = P ? Math.hypot(P.x - x, P.z - z) : 99; if (d < 3.6 && Math.abs(P.y - y) < 1.5) near.push(p, d); else p.look = null;
         }
         if (glance < 0) { glance = 0.4; for (let k = 0; k < near.length; k += 2) { const p = near[k], c = Math.sin(p.t * 0.35 + p.i * 3); p.look = c > 0.2 && p.anim !== ANIM.sleep ? eye : null; p.mood = c > 0.75 ? 'happy' : 'neutral'; } }
