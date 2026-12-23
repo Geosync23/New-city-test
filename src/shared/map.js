@@ -2,6 +2,7 @@
 import * as T from './map/terrain.js';
 import { buildings, planCity, yawTo, toWorld, FACE } from './map/plan.js';
 import { D, buildInteriors, solidRect } from './map/interiors.js';
+import { VERSION, DISTRICTS, remap, districtOf } from './map/registry.js';
 import { O, planOutdoor, at } from './map/outdoor.js';
 
 planCity(); buildInteriors(buildings); 
@@ -58,6 +59,7 @@ for (const p of O.props) {
 // what stands in the yards (centre offsets and half sizes)
 const YARDBOX = { chess: [[-2.4, -1.6, 0.1, 0.1], [2.4, -1.6, 0.1, 0.1], [-2.4, 1.6, 0.1, 0.1], [2.4, 1.6, 0.1, 0.1]], garden: [[-3, -2.6, 1.2, 0.65], [0, -2.6, 1.2, 0.65], [3, -2.6, 1.2, 0.65], [-3, 0.4, 1.2, 0.65], [3, 0.4, 1.2, 0.65], [-5, 2.4, 0.35, 0.35], [5.6, -3, 1.1, 0.9]], workshop: [[0, -3.6, 2.7, 0.1], [-2.65, -2.6, 0.1, 1.0], [2.65, -2.6, 0.1, 1.0], [-1.2, -3.1, 1.1, 0.4], [-2.6, 0.6, 0.7, 0.3], [2.4, 1, 0.7, 0.3], [4.6, -0.4, 0.5, 0.5], [-5, -1.4, 0.4, 1]], children: [[-4.3, 0, 0.1, 1.3], [2.4, -0.4, 1.6, 1.6]], washing: [[3.6, 2.4, 0.4, 0.4]] };
 for (const c of O.courts) for (const [x, z, a, b] of YARDBOX[c.kind]) solidRect({ x0: c.x + x - a, x1: c.x + x + a, z0: c.z + z - b, z1: c.z + z + b }, c.y - 1.5, c.y + 1, { prop: 'yard' });
+for (const q of O.yard) if (!q.up) solidRect({ x0: q.x - 3.05, x1: q.x + 3.05, z0: q.z - 1.25, z1: q.z + 1.25 }, 4, 7.4, { prop: 'container' });
 // columns of the elevated railway on the kerbs
 export const viaduct = []; for (let x = -210; x <= 210; x += 10) for (const z of [114.15, 125.85]) { if (X.some(c => Math.abs(c - x) < 10)) continue; viaduct.push({ x, z, y: groundAt(x, z) }); solidRect({ x0: x - 0.3, x1: x + 0.3, z0: z - 0.3, z1: z + 0.3 }, -2, 10, { column: true }); }
 
@@ -236,9 +238,10 @@ for (const s of D.spots) s.bi = bIndex.get(s.b);
 for (const p of O.parking) p.node = nearestNode(p.x + Math.cos(p.yaw) * 2.3, p.y, p.z - Math.sin(p.yaw) * 2.3);
 
 export const MAP = {
+  version: VERSION, districts: DISTRICTS, districtOf, remap, /** names behind the indices, to be stored with a save */ order: () => ({ buildings: buildings.map(b => b.id), spots: D.spots.map(s => s.id), sights: O.sights.map(s => s.id), lifts: D.lifts.map(l => l.id), doors: D.doors.map(d => d.id), shelves: D.shelves.map(s => s.id), lanes: O.lanes.map(l => l.id), stops: O.busStops.map(s => s.id) }),
   size: 420, limit: LIMIT, X, Z, groundY: groundAt, groundAt, height: groundAt, surfaceAt, floorAt, collide, collideCar, solidsNear, findPath, findNodes, nearestNode, walkable, lanePoint, nearestLane, roadPath, buildingAt, roomAt, SPOT, B, LANE, spotsOf,
   terrain: T, blocks: T.BLOCKS, streets: O.streets, junctions: O.junctions, roads: O.roads, lanes: O.lanes, parking: O.parking, bus: { stops: O.busStops, loop: O.busLoop }, busStops: O.busStops, busLoop: O.busLoop, rail: O.rail,
   buildings, rooms: D.rooms, floors: D.floors, solids: D.solids, walls: D.walls, items: D.items, doors: D.doors, spots: D.spots, shelves: D.shelves, lifts: D.lifts, bays: D.bays,
-  nav, sights: O.sights, parks: O.parks, courts: O.courts, poi: O.poi, trees: O.trees, props: O.props, paths: O.paths, drops, viaduct, canal: T.CANAL, peak: T.PEAK,
+  nav, sights: O.sights, parks: O.parks, courts: O.courts, yard: O.yard, poi: O.poi, trees: O.trees, props: O.props, paths: O.paths, drops, viaduct, canal: T.CANAL, peak: T.PEAK,
 };
 export default MAP;

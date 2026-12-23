@@ -2,7 +2,7 @@
 import { ZEBRAS, X, Z, HALF, ROAD, KERB, SERP, CANAL, PEAK, BLOCK, BLOCKS, NS, EW, nsKind, ewHeight, nsHeight, lineEW, lineNS, serpX, serpHalf, groundAt, surfaceAt, armKind, drivable, locate } from './terrain.js';
 import { rng, yawTo, buildings, courts } from './plan.js';
 
-export const O = { junctions: [], streets: [], lanes: [], parking: [], busStops: [], busLoop: [], sights: [], parks: [], poi: [], trees: [], props: [], paths: [], rail: null, courts, roads: { nodes: [], edges: [] } };
+export const O = { junctions: [], streets: [], lanes: [], parking: [], busStops: [], busLoop: [], sights: [], parks: [], poi: [], trees: [], props: [], paths: [], rail: null, courts, yard: [], roads: { nodes: [], edges: [] } };
 const LANE = 1.75, STOP = 9.6;
 const jid = (i, j) => `j${i}${j}`;
 const pt = (x, z) => ({ x, y: groundAt(x, z), z });
@@ -114,6 +114,7 @@ function parks() {
   const zs = BLOCK('r4c4').zones; // steps down from the east station square
   sight('sketch', -20, 149.4, S); sight('picnic', -170, 180, 0); sight('picnic', -150, 184, 1); prop('blanket', -170, 180, 0.4); prop('blanket', -150, 184, 1); sight('dogs', -182, 178, 2); sight('palms', -1, 189, N); sight('garden', 150, 182, 0); sight('garden', 178, 186, 0); sight('yoga', -160, 176, 0); sight('yoga', -156, 176, 0); prop('allotment', 150, 184, 0); prop('allotment', 176, 184, 0);
   // depot yard
+  O.yard.push({ x: 188.6, z: 104.6, yaw: 0, up: 0, col: 0x2f7f8a, dark: 0x276a74 }, { x: 188.6, z: 107.4, yaw: 0, up: 0, col: 0xc4562f, dark: 0xa84626 }, { x: 188.2, z: 106.2, yaw: 0.06, up: 1, col: 0xe0a83a, dark: 0xc08e2c }, { x: 135.6, z: 107.6, yaw: 0, up: 0, col: 0x35577a, dark: 0x2a4866 });
   for (const [k, x, z, y] of [['pallet_stack', 134, 104, 0], ['pallet_stack', 136.6, 104.4, 0.3], ['crates', 134.4, 100.8, 0.2], ['crates', 193.6, 86, 0], ['pallet_stack', 193.4, 90, 0.1], ['crates', 193.6, 93.4, 0.6], ['skip', 193, 100, 0], ['planter_tree', 189, 80.4, 0], ['planter_tree', 180.6, 80.4, 0], ['bikes', 186, 80.6, S]]) prop(k, x, z, y, k === 'bikes' || k === 'planter_tree' ? {} : { solid: 'box' }); tree(189, 80.4, { s: 0.6, tub: true }); tree(180.6, 80.4, { s: 0.6, tub: true }); for (const x of [150, 162, 174, 186]) tree(x, 109.3, { s: 0.7 });
   // Cooper's Steps: cafe tables on the landings
   for (let k = 1; k < 4; k++) { const z = -116 + 62 * k / 4 + 2.2; prop('planter_tree', -40, z, 0); tree(-40, z, { s: 0.8, tub: true }); if (k > 1) for (const s of [-1, 1]) { prop('cafe_set', -40 + s * 3, z, 0); sight('terrace', -40 + s * 3 - 0.8, z, E, { seat: 0.46 }); sight('terrace', -40 + s * 3 + 0.8, z, W, { seat: 0.46 }); } else { bench(-37, z, S); bench(-43, z, S); } }

@@ -72,7 +72,7 @@ function cooper(b, c, a, e, hh) {
 function serpentine(b, a, e, hh) {
   const c = X[1], S = 0.9, n = Math.ceil((e - a) / S); let r = 1; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
   for (let k = 0; k < n; k++) { const p = a + (e - a) * k / n, q = a + (e - a) * (k + 1) / n, yp = hh(p), yq = hh(q), l0 = T.serpX(p) - T.serpHalf(p), l1 = T.serpX(q) - T.serpHalf(q), r0 = T.serpX(p) + T.serpHalf(p), r1 = T.serpX(q) + T.serpHalf(q);
-    b.col(0xa8674c, C.PAVER); b.quad([l1, yq, q], [r1, yq, q], [r0, yp, p], [l0, yp, p], [0, 0, 1, 1]); b.col(0x8c9e4a, C.GRASS);
+    b.col(0xb0694c, C.BRICK); b.quad([l1, yq, q], [r1, yq, q], [r0, yp, p], [l0, yp, p], [(l1 + l0) / 2, q, (r0 + r1) / 2, p]); b.col(0x8c9e4a, C.GRASS);
     const K2 = KERB + 0.04; b.quad([c - 11.5, yq + K2, q], [l1, yq + K2, q], [l0, yp + K2, p], [c - 11.5, yp + K2, p]); b.quad([r1, yq + K2, q], [c + 11.5, yq + K2, q], [c + 11.5, yp + K2, p], [r0, yp + K2, p]);
     b.col(0xcfc0a4, C.STONE); wall(b, [l0, p], [l1, q], yp, yq, yp + K2, yq + K2, 1, 0); wall(b, [r0, p], [r1, q], yp, yq, yp + K2, yq + K2, -1, 0);
     if (k > 4 && k < n - 5) for (const [x, s] of [[l0 - 0.7, -1], [r0 + 0.7, 1]]) if (Math.abs(x + s * 0.5 - c) < 11) { const y = yp + K2, f = rnd(); b.col(f < 0.55 ? 0x5f7f3a : [0xc4563f, 0xd99a3c, 0xb8638a, 0xe3cf7a][Math.floor(rnd() * 4)], C.LEAF).blob(x, y + 0.28, p + S / 2, 0.55, 0.42, 0.6, rnd, 0.22, 0); if (Math.abs(x + s * 2.2 - c) < 10.8 && rnd() < 0.5) b.col([0xc4563f, 0xd99a3c, 0x7a9440, 0xb8638a][Math.floor(rnd() * 4)], C.LEAF).blob(x + s * (1.6 + rnd()), y + 0.2, p, 0.7, 0.4, 0.7, rnd, 0.25, 0); }

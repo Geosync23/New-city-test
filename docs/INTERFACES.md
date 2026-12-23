@@ -133,6 +133,9 @@ Market stalls, ice cream cart, newsstand: `ask('vendor',{x,z})` -> `{id,name,war
 - `bays[] {id,b,x,z,yaw,door,spot}` where a truck/van stands: `grocery.bay` `depot.truck` `depot.van0..5` `theatre.bay`
 - `sights[] {id,kind,x,y,z,yaw,node}` bench lookout fountain busker listen picnic chess swing stall stallkeeper terrace fishing ducks garden yoga ... ; `poi[]`, `parks[]`, `trees[]`, `props[]`, `paths[]`
 
+- `courts[] {id,name,kind:chess|washing|garden|workshop|children,x,y,z,alley}` yards behind houses, reached through a passage; their sights carry `court` and sometimes `say` (activity text)
+- **Growing without breaking saves** (`src/shared/map/registry.js`): `MAP.version`, `MAP.order()` -> names behind every index list, `MAP.remap(oldNames, newNames)` -> new index per old index or -1, `MAP.districts` (old town, planned harbour with gate, bounds, rail stop). New things go to the end of their list with the district prefix. Guard: `node test/world/registry.test.mjs`, publish with `--write`
+
 ## WORLD - renderer (`src/render/index.js`, owner: world)
 `await createWorld(G)` -> `W` (= `G.world`). Reads `G.cam.focus`, `G.cam.inside`, `G.cam.mode`, `G.clock.min`, `G.quality`.
 - `W.update(dt)`, `W.render()`, `W.patch(material)` (also export `patchMaterial`): call once per own material: fog, cutaway, night light
@@ -142,8 +145,11 @@ Market stalls, ice cream cart, newsstand: `ask('vendor',{x,z})` -> `{id,name,war
 - `W.stage` theatre: `.set({curtain,house,fly:[..6],trap:[a,b],lights:[{x,z,color,on,size}],scene,spots:[{x,z,on}]})` any subset
 - `W.signals.set(junctionId, ns, ew)` traffic lights, 0 red 1 amber 2 green (runs by itself until set)
 - Theatre: `fly:[6]` 1 = on stage (0 harbour, 1 town, 2 market, 3 storm night, 4 lanterns, 5 bridge); `wash:[r,g,b]` colours stage and sky cloth and moves beams by itself; `scene` harbour town market night gala empty; light positions `x -7..7`, `z 31..43` = metres right of the centre line and behind the facade (front of the stage = 30); `spots:[{x,z,on}]` with z < 0 are world coordinates. The hall darkens with `house`, the stage glows with the lights that are on.
-- `W.sees(x,y,z,r,h)` true when a thing of radius r and height h can be on screen (view and houses considered): use it before drawing people or effects. `W.stats {calls,tris,once}` of the last picture (`once` = shadow refresh, only now and then), `W.memory()`, `W.testHour` fixes the light for tests
+- `W.sees(x,y,z,r,h)` true when a thing of radius r and height h can be on screen (view and houses considered): use it before drawing people or effects. `W.stats {calls,tris,once}` of the last picture (`once` = part of a shadow refresh, at most about 26k triangles per frame), `W.memory()`, `W.testHour` fixes the light for tests
 - Budget: `node test/world/budget.mjs <0|1|2>` (whole game, 14 places; phone tier 350k triangles, 120 draws), pictures: `node test/world/tour.mjs name=x,z,yaw,hour`
 - Traffic lights read `G.sim.lamps` by themselves; the belt runs while the hall works; the harbour gate opens for lorries by itself
+- Weather: reads `G.sim.weather` (rain, wet, wind, cloud, fog 0..1) by itself, eased; `W.rain`, `W.weather` are what is shown; tests set `W.testWeather`
+- Shows: the six fly lines carry the cloths of `G.sim.theatre.show` (`src/render/scenes.js`, stage.js for lamplighter)
+- `node test/world/hitch.mjs [q]`: cost of every frame on two drives and a walk, fails above 1.35 x the half second around it
 - `W.lit(buildingId, 0..1)` share of lit windows (default follows the hour)
 - `W.pick(ray)` -> `{x,y,z}` floor/ground hit, respects the cutaway; `W.block(from,to)` -> fraction 0..1 free for the third-person camera

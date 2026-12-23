@@ -78,8 +78,13 @@ const FRAG = /* glsl */`
   else if(m==6){ float st = smoothstep(0.5,0.8, texture2D(uNoise, vec2(uv.x*0.3, uv.y*0.03)+vB).g); col = base*(0.84+0.24*nL.r)*(0.92+0.15*nS.b)*(1.0-0.24*st); }
   else if(m==8){ vec4 f = texture2D(uAgg, q*0.33); col = base*(0.80+0.36*nL.g)*(0.86+0.26*nS.a)*(0.93+0.14*f.b);
     float cr = 1.0-smoothstep(0.012,0.035, texture2D(uCrack, q*0.036).r); col *= 1.0-0.38*cr*smoothstep(0.4,0.7,nL.b);
-    float pt = smoothstep(0.66,0.665, texture2D(uNoise, floor(q/vec2(3.1,2.3))*0.137).b); col *= 1.0-0.16*pt; ro = 0.86-0.12*nL.r; }
-  else if(m==9){ vec2 t = floor(q/1.15); float ts = dlHash2(t+3.7); vec3 slab = ts > 0.93 ? vec3(0.80,0.78,0.80) : ts < 0.06 ? vec3(1.10,1.0,0.88) : vec3(1.0); col = base*slab*(0.86+0.20*dlHash2(t))*(0.86+0.2*nL.r)*(0.93+0.12*nS.g); col *= 1.0-0.36*max(dlLine(q.x,1.15,0.018),dlLine(q.y,1.15,0.018)); }
+    float pt = smoothstep(0.66,0.665, texture2D(uNoise, floor(q/vec2(3.1,2.3))*0.137).b); col *= 1.0-0.22*pt; float oil = smoothstep(0.66,0.80,texture2D(uNoise,q*0.19+0.61).g); col = mix(col, col*vec3(0.55,0.54,0.57), oil*0.7); float tr = max(smoothstep(0.10,0.02,abs(fract(q.x*0.143+nL.g*0.12)-0.5)),smoothstep(0.10,0.02,abs(fract(q.y*0.143+nL.b*0.12)-0.5))); col *= 1.0-0.13*tr*smoothstep(0.45,0.7,nL.a); ro = 0.86-0.12*nL.r-0.25*oil; }
+  else if(m==9){ // slabs with their own tone, worn edges, stains and old repairs
+    vec2 t = floor(q/1.15), tf = abs(fract(q/1.15)-0.5); float ts = dlHash2(t+3.7), sub = step(0.80, dlHash2(t+17.0)); vec4 g9 = texture2D(uAgg, q*0.55); vec3 slab = ts > 0.93 ? vec3(0.72,0.72,0.76) : ts < 0.10 ? vec3(1.10,0.98,0.84) : vec3(1.0);
+    col = base*slab*(0.80+0.30*dlHash2(t))*(0.82+0.28*nL.r)*(0.84+0.24*nS.g+0.09*g9.b); col *= 1.0-0.10*smoothstep(0.36,0.5,max(tf.x,tf.y));
+    col *= 1.0-0.42*max(dlLine(q.x,1.15,0.02),dlLine(q.y,1.15,0.02)); col *= 1.0-0.30*sub*max(dlLine(q.x+0.575,1.15,0.012),dlLine(q.y+0.575,1.15,0.012));
+    float ck = 1.0-smoothstep(0.010,0.030, texture2D(uCrack, q*0.11).r); col *= 1.0-0.40*ck*step(0.86,dlHash2(t+31.0)); col = mix(col, col*vec3(0.66,0.63,0.62), smoothstep(0.62,0.80,texture2D(uNoise,q*0.11+0.37).b)*0.55);
+    vec2 gq = floor(q*2.3); float gm = dlHash2(gq+5.0); col *= 1.0-0.35*step(0.94,gm)*smoothstep(0.09,0.06,length(fract(q*2.3)-0.3-0.4*dlHash(gm*91.0)))*smoothstep(14.0,6.0,dist); ro = 0.84; }
   else if(m==10){ float s = texture2D(uNoise,q*0.9).b, s2 = texture2D(uNoise,q*0.13).g; col = base*(0.62+0.75*s)*(0.72+0.42*nL.r+0.16*s2); col = mix(col, col*vec3(1.35,1.12,0.6), smoothstep(0.5,0.8,nL.g)*0.55); bump=(nS.gb-0.5)*1.2;
     float fl = step(0.80, dlHash2(floor(q*3.0)))*smoothstep(0.55,0.75,s2)*step(length(fract(q*3.0)-0.5),0.20)*smoothstep(34.0,16.0,dist); col = mix(col, mix(vec3(0.75,0.52,0.10),vec3(0.75,0.70,0.62),step(0.5,dlHash2(floor(q*3.0)+7.0))), fl); }
   else if(m==11){ vec4 a2 = texture2D(uAgg, uv*0.6); float p = smoothstep(0.40,0.60,nL.r); col = base*mix(0.62*(0.9+0.2*nS.g), 0.82+0.45*a2.b*a2.a, p); col *= 1.0-0.3*(1.0-p)*dlLine(uv.x,1.4,0.015); }
@@ -109,16 +114,20 @@ const FRAG = /* glsl */`
     if(dist < 26.0){ vec2 lq = dlW.xz*1.7; vec2 li = floor(lq), lf = fract(lq)-0.5; float lh = dlHash2(li+11.0), dens = smoothstep(0.42,0.80,texture2D(uNoise, dlW.xz*0.031).r); if(lh < 0.05+0.30*dens){ float la = lh*400.0, ca = cos(la), sa = sin(la); vec2 lo = lf-(vec2(dlHash(lh*77.0),dlHash(lh*31.0))-0.5)*0.6; lo = vec2(lo.x*ca-lo.y*sa, lo.x*sa+lo.y*ca)*vec2(9.0,15.0); float lm = 1.0-smoothstep(0.8,1.0,length(lo)+0.25*abs(lo.y)); col = mix(col, (dlHash(lh*19.0) < 0.5 ? vec3(0.62,0.30,0.05) : vec3(0.50,0.14,0.04))*(0.8+0.4*lo.x), lm*0.92*smoothstep(26.0,18.0,dist)); } } }
   if(!gl_FrontFacing && m!=12 && m!=4 && m!=27){ col = vec3(0.0); em = vec3(0.15,0.115,0.085)*mix(1.0,0.4,uNight*(1.0-inn)); refl = 0.0; ao = 0.0; }
   vec3 vdir = normalize(dlW-cameraPosition);
+  float wt = inn > 0.5 ? 0.0 : uWx.y, pd = 0.0; if(wt > 0.01 && m != 13 && m != 2 && m != 3 && m != 16 && m != 29){ // rain: dark surfaces, puddles, rings
+    float upw = smoothstep(0.55,0.95,dlNW.y); bool soft = m==10||m==4||m==14||m==30; col *= mix(1.0, soft ? 0.80 : 0.60, wt*(0.55+0.45*upw)); ro = mix(ro, 0.42, wt*(soft ? 0.2 : 0.7));
+    if(!soft && upw > 0.01){ pd = smoothstep(0.60-0.16*wt, 0.68-0.10*wt, texture2D(uNoise, dlW.xz*0.047+0.21).g*0.75+nL.r*0.25)*smoothstep(0.1,0.7,wt)*smoothstep(0.990,0.998,dlNW.y); col *= 1.0-0.45*pd; refl = max(refl, upw*wt*(0.30+0.70*pd)); rN = normalize(vec3((nS.g-0.5)*0.22*(1.0-pd), 1.0, (nS.b-0.5)*0.22*(1.0-pd)));
+      if(uWx.x > 0.02 && dist < 24.0){ vec2 rq = dlW.xz*2.4, ri = floor(rq), rf = fract(rq)-0.5; float rt = fract(uTime*1.5+dlHash2(ri)), rh = dlHash2(ri+floor(uTime*1.5+dlHash2(ri))*3.7); vec2 ro2 = (vec2(rh, dlHash(rh*91.0))-0.5)*0.5; float rl = length(rf-ro2), ring = smoothstep(0.05,0.0,abs(rl-rt*0.34))*(1.0-rt)*step(rh,uWx.x*0.9+0.1); rN = normalize(rN + vec3((rf-ro2)/max(rl,0.02),0.0).xzy*ring*0.5*smoothstep(24.0,10.0,dist)); em += vec3(0.10,0.11,0.12)*ring*(1.0-0.7*uNight)*smoothstep(24.0,8.0,dist); } } }
   if(refl>0.0){ vec3 r = reflect(vdir, rN); r.y = abs(r.y); float fz = 0.10+0.90*pow(1.0-max(dot(-vdir,rN),0.0),4.0);
     if(inn > 0.5) em += uIn*uInK*mix(0.10,1.0,uHall.x)*(m==5 ? base*(0.15+1.5*smoothstep(-0.2,0.9,r.y+0.35*(texture2D(uNoise,r.xz*0.35+r.y).g-0.5)))+vec3(0.5)*pow(max(r.y,0.0),14.0) : vec3(0.22)*fz*(0.4+1.4*smoothstep(0.1,0.8,r.y)))*refl; else {
     vec3 sk = dlSky(r, 1.0); float hz = smoothstep(0.02,0.22, r.y + (texture2D(uNoise, vec2(atan(r.x,r.z)*0.9,0.3)).g-0.5)*0.22); sk = mix(mix(vec3(0.20,0.17,0.15),vec3(0.02,0.022,0.035),uNight), sk, hz);
-    em += sk*fz*refl*(m==13?1.0:0.95)*mix(0.35,1.0,ao); if(m==13) em += uLampC*uLampK*min(tw.r,1.0)*0.10; } }
+    em += sk*fz*refl*(m==13?1.0:0.95)*mix(0.35,1.0,ao); if(m==13) em += uLampC*uLampK*min(tw.r,1.0)*0.10; else if(wt > 0.01) em += uLampC*uLampK*(min(tw.r,1.2)+tw.a*0.8)*wt*(0.05+0.22*pd)*(0.5+2.0*fz); } }
   em += col*(inn > 0.5 ? dlRoomLight(dlW, dlNW, vdir, m==5 ? 0.42 : ro < 0.6 ? 0.16 : 0.0)*ao : dlLampLight(tw, dlW, dlNW)*ao);
   dlInn = inn; dlAO = ao; dlRo = ro; dlMe = me; dlEm = em; dlBump = bump; diffuseColor.rgb = col;
 }
 `;
 const VPARS = /* glsl */`
-attribute vec4 aN, aCol; attribute vec2 aUV; attribute vec4 aB; uniform float uTime;
+attribute vec4 aN, aCol; attribute vec2 aUV; attribute vec4 aB; uniform float uTime; uniform vec4 uWx;
 varying vec3 dlW, dlNW; varying vec4 vCol; varying vec2 vUV; flat varying float vCode, vB, vFlag, vId, vT;
 #ifdef INST
 attribute vec4 iPos; attribute vec4 iRot; attribute vec4 iCol;
@@ -130,8 +139,8 @@ void dlCity(){
 #ifdef INST
   dlP = dlQ(iRot, dlP*iPos.w) + iPos.xyz; dlN = dlQ(iRot, dlN); if(aB.z > 0.5) vCol.rgb *= iCol.rgb; vB += floor(iCol.a*255.0);
 #endif
-  if(code == 4.0){ float hh = max(position.y-1.2,0.0)*0.018; dlP.xz += min(hh,0.09)*vec2(sin(uTime*1.3+dlP.x*0.4+dlP.z*0.3), cos(uTime*1.1+dlP.z*0.5)); }
-  if(code == 12.0 && aCol.a < 0.5){ float k = aUV.y; dlP.z += sin(uTime*4.2 - k*3.2 + dlP.x)*0.16*k; dlP.y += sin(uTime*3.0-k*2.0)*0.05*k; }
+  if(code == 4.0){ float hh = max(position.y-1.2,0.0)*0.018; dlP.xz += min(hh,0.09)*(0.6+2.6*uWx.z)*vec2(sin(uTime*1.3+dlP.x*0.4+dlP.z*0.3), cos(uTime*1.1+dlP.z*0.5)); }
+  if(code == 12.0 && aCol.a < 0.5){ float k = aUV.y; dlP.z += sin(uTime*4.2 - k*3.2 + dlP.x)*0.16*k*(0.6+2.0*uWx.z); dlP.y += sin(uTime*3.0-k*2.0)*0.05*k; }
   if(code == 12.0) vCol.a = 1.0; vUV = aUV; vCode = code; dlW = (modelMatrix*vec4(dlP,1.0)).xyz; dlNW = normalize((modelMatrix*vec4(dlN,0.0)).xyz);
 }
 `;

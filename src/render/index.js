@@ -17,7 +17,7 @@ export { patchMaterial };
 // k: reach of small and large things, hi: detailed houses, tree/car: close models, r: sharp shadows around the view
 const Q = [
   { hi: 34, k: 0.8, tree: 13, car: 14, sh: 1024, st: 1024, r: 30, far: 1536, post: 'low', every: 9 },
-  { hi: 78, k: 1.4, tree: 30, car: 30, sh: 1024, st: 1536, r: 40, far: 2048, post: 'mid', every: 7 },
+  { hi: 90, k: 1.6, tree: 36, car: 36, sh: 1024, st: 1536, r: 40, far: 2048, post: 'mid', every: 7 },
   { hi: 104, k: 1.9, tree: 38, car: 36, sh: 2048, st: 2048, r: 46, far: 2048, post: 'high', every: 5 },
 ];
 const optional = async (path, f) => { try { return f(await import(path)); } catch (e) { console.error('render part', path, e); return null; } };
@@ -62,8 +62,10 @@ export async function createWorld(G) {
   /** does something small (lamp, awning, stall) stand between the camera and the view point? then the fading material is needed */
   function blocked(a, b) { const m = 0.55, dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z; for (const p of mega.parts) { if (!p.scaled && p.hi === undefined || p.inner) continue; if (p.hi !== undefined) { if (!isHi[p.hi]) continue; if (boxD(p, a.x, a.y, a.z) < 1.2) return true; continue; } let t0 = 0, t1 = 1, ok = true; for (const [o, d, l, h] of [[a.x, dx, p.x0, p.x1], [a.y, dy, p.y0, p.y1], [a.z, dz, p.z0, p.z1]]) { if (Math.abs(d) < 1e-6) { if (o < l - m || o > h + m) { ok = false; break; } continue; } let u = (l - m - o) / d, v = (h + m - o) / d; if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) { ok = false; break; } } if (ok) return true; } for (const m of movers) for (const p of m.mov.parts) if (p.door && p.on && boxD(p, a.x, a.y, a.z) < 1.7) return true; return false; }
   // ---- fixed shadows as a queue of small jobs, a few ten thousand triangles per frame
-  const jobs = [], CH = 30000; let nearBusy = false;
-  const slices = (m, sc, map) => { const A = m._multiDrawStarts, B = m._multiDrawCounts, n = m._multiDrawCount, out = []; let i0 = 0, t = 0; for (let i = 0; i < n; i++) { t += B[i] / 3; if (t > CH || i === n - 1) { const a = i0, b = i + 1; out.push({ t, f: () => { only(sc, m); m._multiDrawStarts = A.subarray(a, b); m._multiDrawCounts = B.subarray(a, b); m._multiDrawCount = b - a; m.visible = true; map.draw(sc); m._multiDrawStarts = A; m._multiDrawCounts = B; } }); i0 = b; t = 0; } } return out; };
+  const jobs = [], CH = 24000; let nearBusy = false;
+  const slices = (m, sc, map) => { // long runs are cut too: starts are byte offsets into a 32 bit index
+    const A = m._multiDrawStarts, B = m._multiDrawCounts, n = m._multiDrawCount, out = []; let S = [], N = [], t = 0; const flush = () => { if (!S.length) return; const s0 = Int32Array.from(S), c0 = Int32Array.from(N); out.push({ t, f: () => { const k = m._multiDrawCount; only(sc, m); m._multiDrawStarts = s0; m._multiDrawCounts = c0; m._multiDrawCount = s0.length; m.visible = true; map.draw(sc); m._multiDrawStarts = A; m._multiDrawCounts = B; m._multiDrawCount = k; } }); S = []; N = []; t = 0; };
+    for (let i = 0; i < n; i++) { let o = A[i], c = B[i]; while (c > 0) { const k = Math.min(c, Math.max(3, (CH - t) * 3)); S.push(o); N.push(k); t += k / 3; o += k * 4; c -= k; if (t >= CH) flush(); } } flush(); return out; };
   const only = (sc, m) => { for (const c of sc.children) c.visible = c === m; };
   function nearJobs() {
     const f = focus, r = q.r, hi2 = 26 * 26, map = sky.nearMap, nc = map.cam; trees.shadowSelect(f.x, f.z, (r * 1.5) ** 2); shAt.copy(f); nc.left = nc.bottom = -r; nc.right = nc.top = r; nc.position.copy(f).addScaledVector(U.uSunDir.value, 200); nc.lookAt(f); map.begin(q.st); const nv = new View().set(nc), me = own; nearBusy = true;
@@ -72,12 +74,15 @@ export async function createWorld(G) {
     let set = [], n = 0; const flush = () => { if (!set.length) return; const L = set; jobs.push({ t: n, f: () => { only(nearScene, null); for (const m of L) m.visible = true; map.draw(nearScene); } }); set = []; n = 0; }; for (const m of treeSh) { const c = m.geometry.index.count / 3 * m.geometry.instanceCount; if (!c) continue; if (n + c > CH) flush(); set.push(m); n += c; t += c; } flush(); jobs.push({ t: 0, f: () => { map.end(); nearBusy = false; } }); shStat.tris = t; shStat.n++;
   }
   function sunJobs(hour) { sky.hour(hour, true); const map = sky.farMap, c = map.cam; c.position.copy(U.uSunDir.value).multiplyScalar(560); c.position.y += 15; c.lookAt(0, 15, 0); map.begin(q.far); mega.select(farSel, p => (p.cast === 1 || p.cast === 3) && p.hi === undefined && !p.inner); jobs.push(...slices(farSel, farScene, map), { t: 0, f: () => map.end() }); nearJobs(); }
-  function runJobs(all) { let t = 0; while (jobs.length && (all || t < CH * 0.6)) { const j = jobs.shift(); j.f(); t += j.t; } }
+  function runJobs(all) { let t = 0; while (jobs.length && (all || t === 0 || t + jobs[0].t <= CH * 1.1)) { const j = jobs.shift(); j.f(); t += j.t; } }
   function shadows(hour) {
     const d2 = (focus.x - shAt.x) ** 2 + (focus.z - shAt.z) ** 2 + (focus.y - shAt.y) ** 2, lost = d2 > (q.r * 0.9) ** 2; if (lost) { jobs.length = 0; nearBusy = false; sunJobs(hour); sunT = q.every; runJobs(true); return; }
     if (!jobs.length) { if (sunT <= 0) { sunJobs(hour); sunT = q.every; } else if (nearDirty || d2 > (q.r * 0.26) ** 2) { nearDirty = false; nearJobs(); } } runJobs(false);
   }
   let nearDirty = false;
+  // ---- weather: eased towards what the simulation says; W.testWeather overrides it in tests
+  const wx = { rain: 0, wet: 0, wind: 0.2, cloud: 0.2, fog: 0 }; let wxOn = false;
+  function weather(dt) { const s = W.testWeather || G.sim?.weather; if (s) { const k = wxOn && !W.testWeather ? 1 - Math.exp(-dt * 0.5) : 1; for (const n in wx) { const v = +s[n]; if (isFinite(v)) wx[n] += (Math.max(0, Math.min(1, v)) - wx[n]) * k; } wxOn = true; } U.uWx.value.set(wx.rain, wx.wet, wx.wind, wx.cloud); sky.state.fog = wx.fog; W.rain = wx.rain; W.weather = wx; }
   const W = {
     parts: {}, townMap, sky, post, mega, horizon, patch: patchMaterial, setLit: townMap.setLit, lit: townMap.setLit, U, mat,
     setQuality(n) { q = Q[n] || Q[2]; q.view = view; post.setTier(q.post); jobs.length = 0; nearBusy = false; shAt.set(1e9, 0, 0); },
@@ -86,7 +91,7 @@ export async function createWorld(G) {
     sees: (x, y, z, r = 1, h = 2) => view.sphere(x, y + h / 2, z, r + h / 2) && horizon.point(x, y, z, r, h),
     update(dt) {
       U.uTime.value = (U.uTime.value + dt) % 3600; const hour = W.testHour ?? (G.clock?.min ?? 600) / 60; W.hour = hour;
-      focus.copy(G.cam?.focus || v.set(0, 8, 0)); U.uFocus.value.copy(focus); sunT -= dt; sky.hour(hour, false);
+      focus.copy(G.cam?.focus || v.set(0, 8, 0)); U.uFocus.value.copy(focus); sunT -= dt; weather(dt); sky.hour(hour, false);
       // cutaway of the house we are in, and a hole through houses that hide the player
       const cam = G.cam || {}, room = cam.inside ? MAP.rooms.find(r => r.id === cam.inside) : null, inRoom = room && !room.open ? room : null, iso = cam.mode === 'iso' && G.player?.state !== 'drive' && !cam.shots?.length;
       if (inRoom) { cutRoom = inRoom; const h = MAP.B(inRoom.b), high = inRoom.y1 - inRoom.y0; U.uCutR.value.set(h.x0 - 1.8, h.z0 - 1.8, h.x1 + 1.8, h.z1 + 2.6); const fy = Math.floor((focus.y - 1.2 - inRoom.y0) / 4) * 4; U.uCutY.value.x = inRoom.y0 + Math.max(0, high > 6 ? fy : 0); U.uCutY.value.y = Math.min(inRoom.y1 - 0.06, inRoom.y0 + Math.max(0, high > 6 ? fy : 0) + (high > 6 ? 8.5 : 2.75)); U.uCutY.value.w = 1.05; }
@@ -110,7 +115,7 @@ export async function createWorld(G) {
         return view.box(p) && (p.open || horizon.sees(p));
       });
       for (const m of movers) m.mov.select(m.mesh, p => { const d = boxD(p, c.x, c.y, c.z) * zoom; return m.ok(p, d / K) && (!sealed || (p.door?.d.b ?? p.lift?.b) === own) && view.box(p) && horizon.sees(p); });
-      trees.update(camera, zoom, horizon, q, sealed); U.uFog.value.x = 120; U.uFog.value.y = 900; sky.near(f, Math.min(q.r, Math.max(inside ? 12 : 22, dist * 0.8)), q.sh);
+      trees.update(camera, zoom, horizon, q, sealed); { const f = wx.fog, r = wx.rain; U.uFog.value.x = 120 * (1 - f * 0.96) * (1 - r * 0.6); U.uFog.value.y = 900 - 740 * f - 380 * r * (1 - f); } sky.near(f, Math.min(q.r, Math.max(inside ? 12 : 22, dist * 0.8)), q.sh);
       for (const p of parts) p.render?.(camera, f, q); W.pickMs = performance.now() - t0; renderer.shadowMap.autoUpdate = true; post.render(scene, camera, dist, iso ? Math.max(9, dist * 0.42) : 400, inside ? 1 : iso ? 0 : 0.6, null);
       W.stats = { calls: renderer.info.render.calls - sc, tris: renderer.info.render.triangles - st, once: { calls: sc, tris: Math.round(st) }, pickMs: +W.pickMs.toFixed(2) };
     },

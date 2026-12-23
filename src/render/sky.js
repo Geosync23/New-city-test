@@ -16,14 +16,14 @@ const K = [
 ];
 export function createSky(renderer, scene) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), new THREE.ShaderMaterial({
-    uniforms: pick('uSunDir', 'uNoise', 'uFogCol', 'uFogSun', 'uHor', 'uHorS', 'uMid', 'uMidS', 'uZen', 'uGlow', 'uCloud', 'uCloudD', 'uStars', 'uNight', 'uTime'), side: THREE.BackSide, depthWrite: false,
+    uniforms: pick('uSunDir', 'uNoise', 'uFogCol', 'uFogSun', 'uHor', 'uHorS', 'uMid', 'uMidS', 'uZen', 'uGlow', 'uCloud', 'uCloudD', 'uWx', 'uStars', 'uNight', 'uTime'), side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.0); gl_Position = p.xyww; }',
     fragmentShader: `uniform sampler2D uNoise; ${SKY} varying vec3 vD; uniform vec3 uFogCol, uFogSun; uniform float uStars, uNight, uTime;
       float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       void main(){ vec3 d = normalize(vD); vec3 c = dlSky(d, 1.0); float s = max(dot(normalize(d.xz+1e-5), normalize(uSunDir.xz+1e-4)),0.0);
         if(uStars > 0.01 && d.y > 0.0){ vec2 p = d.xz/(d.y+0.35)*46.0; vec2 i = floor(p), f = fract(p)-0.5; float r = h2(i); vec2 o = vec2(h2(i+3.1),h2(i+7.7))-0.5; float st = step(0.86,r)*smoothstep(0.10,0.0,length(f-o*0.7))*(0.5+0.5*sin(uTime*(1.0+r*3.0)+r*50.0)); c += vec3(0.8,0.88,1.0)*st*uStars*smoothstep(0.02,0.3,d.y)*1.3; }
         c = mix(mix(uFogCol,uFogSun,s*s), c, smoothstep(-0.005,0.055,d.y));
-        float k = dot(d,uSunDir); c += mix(vec3(6.0,4.2,2.4)*smoothstep(0.9993,0.9997,k), vec3(1.5,1.55,1.5)*smoothstep(0.99935,0.99955,k)*(0.7+0.5*texture2D(uNoise,d.xy*4.0).r), step(0.6,uNight));
+        float k = dot(d,uSunDir); c += (1.0-smoothstep(0.45,0.95,uWx.w))*mix(vec3(6.0,4.2,2.4)*smoothstep(0.9993,0.9997,k), vec3(1.5,1.55,1.5)*smoothstep(0.99935,0.99955,k)*(0.7+0.5*texture2D(uNoise,d.xy*4.0).r), step(0.6,uNight));
         gl_FragColor = vec4(c,1.0); }` }));
   dome.frustumCulled = false; dome.renderOrder = 4; dome.matrixAutoUpdate = false; scene.add(dome);
   const sun = new THREE.DirectionalLight(0xffffff, 1), hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
@@ -38,11 +38,14 @@ export function createSky(renderer, scene) {
     set(U.uFogCol, a[10], b[10], t); set(U.uFogSun, a[11], b[11], t); const n = lerp(a[12], b[12], t); U.uNight.value = n; U.uLit.value = lerp(a[13], b[13], t); U.uStars.value = Math.max(0, n * 1.4 - 0.4);
     const cl = Math.max(0.08, 1 - n), s = U.uHorS.value, o = U.uHor.value; U.uCloud.value.setRGB(s.r * 0.5 + 0.62 * cl, s.g * 0.5 + 0.52 * cl, s.b * 0.5 + 0.48 * cl, L); U.uCloudD.value.setRGB(o.r * 0.6 + 0.08 * cl, o.g * 0.62 + 0.10 * cl, o.b * 0.66 + 0.2 * cl, L);
     U.uLampK.value = Math.max(0, Math.min(1, (n - 0.15) / 0.5)) * 2.3; U.uInK.value = lerp(0.95, 0.78, n);
+    // weather: cloud takes the colour out of the sky and most of the sun, rain darkens, mist brightens the distance
+    const wx = U.uWx.value, oc = Math.max(0, Math.min(1, (wx.w - 0.35) / 0.65)), dk = 1 - 0.22 * oc - 0.20 * wx.x; if (oc > 0.001 || S.fog > 0.01) { const f = S.fog || 0; for (const [u, k] of [[U.uHor, 0.75], [U.uHorS, 0.85], [U.uMid, 0.85], [U.uMidS, 0.9], [U.uZen, 0.8], [U.uFogCol, 0.7], [U.uFogSun, 0.9], [U.uCloud, 0.7], [U.uCloudD, 0.7]]) { const c = u.value, l = c.r * 0.3 + c.g * 0.55 + c.b * 0.15, q = k * Math.max(oc, f * 0.8); c.setRGB(lerp(c.r, l * 0.96, q) * dk, lerp(c.g, l * 1.0, q) * dk, lerp(c.b, l * 1.07, q) * dk, L); } const z = U.uZen.value, o2 = U.uHor.value, q2 = oc * 0.55; z.setRGB(lerp(z.r, o2.r, q2), lerp(z.g, o2.g, q2), lerp(z.b, o2.b, q2), L); }
+    U.uStars.value *= 1 - oc; const veil = (1 - 0.80 * oc) * (1 - 0.45 * (S.fog || 0)); hemi.intensity = 1 + 0.16 * oc * (1 - wx.x); hemi.color.lerp(new THREE.Color(hemi.color.g, hemi.color.g, hemi.color.g), oc * 0.4); U.uLit.value = Math.min(0.8, U.uLit.value + 0.22 * oc * (1 - n)); U.uLampK.value = Math.max(U.uLampK.value, 0.9 * wx.x * oc); if (S.base !== undefined) sun.intensity = S.base * veil;
     // sun from the east over the south to the west; at night a moon from the south-east
     if (!moveSun) { S.night = n; return; }
     const day = h > 5.8 && h < 19.6; let az, el; if (day) { const p = (h - 5.8) / 13.8; az = lerp(-0.12, Math.PI + 0.12, p); el = Math.max(0.10, Math.sin(p * Math.PI) * 0.93); } else { const p = ((h - 19.6 + 24) % 24) / 10.2; az = lerp(0.5, 2.3, p); el = 0.55 + 0.3 * Math.sin(p * Math.PI); }
     dir.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el) + 0.12).normalize();
-    sun.intensity = Math.max(0, day ? Math.min(1, (h - 5.8) * 2.2, (19.6 - h) * 2.2) : Math.min(1, ((h - 19.6 + 24) % 24) * 2, ((5.8 - h + 24) % 24) * 2)); S.night = n;
+    S.base = Math.max(0, day ? Math.min(1, (h - 5.8) * 2.2, (19.6 - h) * 2.2) : Math.min(1, ((h - 19.6 + 24) % 24) * 2, ((5.8 - h + 24) % 24) * 2)); sun.intensity = S.base * veil; S.night = n;
   }
   /** near shadow map follows the view */
   function near(f, r, size) {

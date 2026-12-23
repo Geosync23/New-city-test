@@ -5,7 +5,7 @@ const tex = getTextures(), v3 = (...a) => ({ value: new THREE.Vector3(...a) }), 
 export const U = {
   uTime: { value: 0 }, uNoise: { value: tex.noise }, uAgg: { value: tex.agg }, uCrack: { value: tex.crack },
   uSunDir: { value: new THREE.Vector3(-0.42, 0.56, 0.8).normalize() }, uNight: { value: 0 }, uLit: { value: 0.12 },
-  uHor: col(), uHorS: col(), uMid: col(), uMidS: col(), uZen: col(), uGlow: col(), uCloud: col(), uCloudD: col(), uStars: { value: 0 },
+  uHor: col(), uHorS: col(), uMid: col(), uMidS: col(), uZen: col(), uGlow: col(), uCloud: col(), uCloudD: col(), uStars: { value: 0 }, uWx: v4(0, 0, 0.2, 0.2), // rain, wet, wind, cloud
   uFogCol: col(), uFogSun: col(), uFog: v4(150, 900, 0.0, 1), uFocus: v3(),
   uFar: { value: null }, uFarM: { value: new THREE.Matrix4() }, uFarOn: { value: 0 }, uNear: { value: null }, uNearM: { value: new THREE.Matrix4() }, uNearOn: { value: 0 },
   uLamp: { value: null }, uLampK: { value: 0 }, uLampC: { value: new THREE.Color(1.0, 0.62, 0.28) }, uIn: { value: new THREE.Color(1.0, 0.86, 0.68) }, uInK: { value: 1.0 },
@@ -20,18 +20,18 @@ float dlHash2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); 
 float dlLine(float x, float p, float w){ float a = fwidth(x); float f = abs(fract(x/p+0.5)-0.5)*p; float e = max(w, a*0.6); return (1.0-smoothstep(e-a*0.5, e+a, f))*min(1.0, w/e); }
 `;
 export const SKY = /* glsl */`
-uniform vec3 uSunDir, uHor, uHorS, uMid, uMidS, uZen, uGlow, uCloud, uCloudD;
+uniform vec4 uWx; uniform vec3 uSunDir, uHor, uHorS, uMid, uMidS, uZen, uGlow, uCloud, uCloudD;
 vec3 dlSky(vec3 d, float clouds){
   float h = max(d.y, 0.0), s = max(dot(d, uSunDir), 0.0), side = dot(normalize(d.xz+1e-4), normalize(uSunDir.xz+1e-4))*0.5+0.5;
   vec3 c = mix(mix(uHor, uHorS, side*side), mix(uMid, uMidS, side*0.6), smoothstep(0.0,0.22,h)); c = mix(c, uZen, smoothstep(0.12,0.85,h));
   if(clouds>0.0 && d.y>0.015){
     vec2 p = d.xz/(d.y+0.16);
     float n = texture2D(uNoise, p*vec2(0.10,0.17)+0.13).r*0.62 + texture2D(uNoise, p*vec2(0.31,0.52)).g*0.38;
-    float m = smoothstep(0.50,0.74,n)*smoothstep(0.02,0.20,d.y);
+    float oc = smoothstep(0.35,1.0,uWx.w); float m = smoothstep(0.50-0.42*oc,0.74-0.30*oc,n)*smoothstep(0.02,0.20,d.y);
     float lit = texture2D(uNoise, (p+uSunDir.xz*0.35)*vec2(0.10,0.17)+0.13).r;
     c = mix(c, mix(uCloud, uCloudD, smoothstep(0.35,0.8,lit)*0.75), m*0.8*clouds);
   }
-  return c + uGlow*(pow(s,6.0)*0.32 + pow(s,48.0)*0.7);
+  return c + (1.0-0.9*smoothstep(0.35,1.0,uWx.w))*uGlow*(pow(s,6.0)*0.32 + pow(s,48.0)*0.7);
 }
 `;
 export const FOG = /* glsl */`
@@ -90,7 +90,7 @@ bool dlCut(vec3 wp, float flag){
   return false;
 }
 `;
-const NAMES = ['uNoise', 'uSunDir', 'uHor', 'uHorS', 'uMid', 'uMidS', 'uZen', 'uGlow', 'uCloud', 'uCloudD', 'uFogCol', 'uFogSun', 'uFog', 'uFocus', 'uFar', 'uFarM', 'uFarOn', 'uNear', 'uNearM', 'uNearOn', 'uLamp', 'uLampK', 'uLampC', 'uIn', 'uInK', 'uCutR', 'uCutY', 'uPivot', 'uCone', 'uCamH', 'uTime', 'uNight', 'uHall', 'uStage', 'uRmA', 'uRmB', 'uRmC'];
+const NAMES = ['uNoise', 'uSunDir', 'uHor', 'uHorS', 'uMid', 'uMidS', 'uZen', 'uGlow', 'uCloud', 'uCloudD', 'uWx', 'uFogCol', 'uFogSun', 'uFog', 'uFocus', 'uFar', 'uFarM', 'uFarOn', 'uNear', 'uNearM', 'uNearOn', 'uLamp', 'uLampK', 'uLampC', 'uIn', 'uInK', 'uCutR', 'uCutY', 'uPivot', 'uCone', 'uCamH', 'uTime', 'uNight', 'uHall', 'uStage', 'uRmA', 'uRmB', 'uRmC'];
 export const shared = () => pick(...NAMES);
 const LIGHT = 'getDirectionalLightInfo( directionalLight, directLight );';
 export const sunHook = f => f.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(LIGHT, LIGHT + ' directLight.color *= dlFar(dlW, dlNW);'));
