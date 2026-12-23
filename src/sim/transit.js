@@ -23,20 +23,22 @@ export class Transit {
   // ---- journey planner: is a bus or a train quicker than walking? ----
   plan(from, to, pace, noBus) {
     const c = this.sim.city, D = c.to(to).d, m = this.sim.min; let best = null; if (this.stops.length && !noBus && m > 330 && m < 1340) { const a_ = [], b_ = []; for (const s of this.stops) { a_.push(c.to(s.node).d[from] / pace * 1.3); b_.push(D[s.node] / pace * 1.3); } for (const a of this.stops) if (a_[a.k] < 110) for (const b of this.stops) if (a !== b && b_[b.k] < 110) { let r = b.pos - a.pos; if (r < 0) r += this.loopLen; const t = a_[a.k] + b_[b.k] + this.lap / 6 + r / this.loopLen * this.lap; if (!best || t < best.t) best = { kind: 'bus', a: a.k, b: b.k, t }; } }
-    if (m < 40 || m > 268) for (const a of this.stations) for (const b of this.stations) { if (a === b) continue; const t = c.to(a.gate).d[from] / pace + D[b.gate] / pace + this.period / this.nT + 25 + Math.abs(a.x - b.x) / 11; if (!best || t < best.t) best = { kind: 'train', a: a.i, b: b.i, t }; } return best;
+    if (m < 40 || m > 226) for (const a of this.stations) for (const b of this.stations) { if (a === b) continue; const t = c.to(a.gate).d[from] / pace + D[b.gate] / pace + this.period / this.nT + 25 + Math.abs(a.x - b.x) / 11; if (!best || t < best.t) best = { kind: 'train', a: a.i, b: b.i, t }; } return best;
   }
   stopFor(node, R) { if (node < 0) return R.i(this.stations.length); const D = this.sim.city.to(node).d; let b = 0, bd = 1e9; for (const s of this.stations) if (D[s.gate] < bd) { bd = D[s.gate]; b = s.i; } return b; }
   nearStation(node) { return this.stopFor(node, this.sim.R); }
   tick(dt) { for (const t of this.sim.S.trains) this.train(t, dt); for (const b of this.sim.S.buses) this.bus(b, dt); for (const c of this.sim.S.cabs) this.cab(c, dt); }
+  /** doors do not close in your face: at least ten seconds while you are near, and four more when you come running */
+  linger(o, near) { const S = this.sim.S; if (!near || S.player.veh >= 0) { o.you = null; return false; } o.you ??= S.t; return S.t - o.arr < 11 || S.t - o.you < 5; }
   // ---- trains ----
   train(t, dt) {
     const S = this.sim.S, m = this.sim.min; if (t.st === 'off') {
       t.dwell -= dt; if (S.t - t.since > 500) { const sp = S.people.find(o => o.job === 'traindriver' && o.veh < 0); if (sp) this.crew(t, sp); t.since = S.t; }
-      const step = this.period / this.nT * 2, ph = (S.t - (t.side === 'W' ? 0 : step / 2)) % step, dir = t.side === 'W' ? 1 : -1; if (t.dwell <= 0 && !(m > 100 && m < 280) && ph >= 0 && ph < 3 && !S.trains.some(o => o !== t && o.st === 'off' && o.side === t.side && o.dwell < t.dwell) && !S.trains.some(o => o !== t && o.st !== 'off' && o.dir === dir && Math.abs(o.x + dir * END) < 90)) { t.dir = dir; t.x = -dir * (END + 30); t.v = VT; t.st = 'run'; t.stn = this.next(t); }
+      const step = this.period / this.nT * 2, ph = (S.t - (t.side === 'W' ? 0 : step / 2)) % step, dir = t.side === 'W' ? 1 : -1; if (t.dwell <= 0 && !(m > 100 && m < 236) && ph >= 0 && ph < 3 && !S.trains.some(o => o !== t && o.st === 'off' && o.side === t.side && o.dwell < t.dwell) && !S.trains.some(o => o !== t && o.st !== 'off' && o.dir === dir && Math.abs(o.x + dir * END) < 90)) { t.dir = dir; t.x = -dir * (END + 30); t.v = VT; t.st = 'run'; t.stn = this.next(t); }
     } else if (t.st === 'run') {
       const goal = t.stn >= 0 ? this.stations[t.stn].x : t.dir * (END + 60), d = (goal - t.x) * t.dir, vm = t.stn >= 0 ? Math.sqrt(2 * ACC * Math.max(0, d)) + .12 : VT; t.v = Math.min(VT, vm, t.v + ACC * dt); for (const o of S.trains) if (o !== t && o.st !== 'off' && o.dir === t.dir) { const g = (o.x - t.x) * t.dir; if (g > 0 && g < 95) t.v = Math.min(t.v, Math.max(0, (g - 58) * .4)); } t.x += t.dir * Math.min(t.v * dt, t.stn >= 0 ? Math.max(0, d) : 99);
-      if (t.stn >= 0 && d < .06) { t.x = goal; t.v = 0; t.st = 'stop'; t.dwell = 12; this.sim.emit({ type: 'trainArrive', station: t.stn, dir: t.dir }); } else if (t.stn < 0 && d < 1) { t.st = 'off'; t.side = t.dir > 0 ? 'E' : 'W'; t.dwell = 14; t.v = 0; }
-    } else { t.dwell -= dt; if (t.waitFor > 0) { t.waitFor = t.cars.includes(S.player.veh) ? t.waitFor - dt : 0; if (t.waitFor > 0) t.dwell = Math.max(t.dwell, 3); } if (t.dwell <= 0) { this.sim.emit({ type: 'trainLeave', station: t.stn, dir: t.dir }); t.stn = this.next(t); t.st = 'run'; t.v = .1; } }
+      if (t.stn >= 0 && d < .06) { t.x = goal; t.v = 0; t.st = 'stop'; t.dwell = 12; t.arr = S.t; t.you = null; this.sim.emit({ type: 'trainArrive', station: t.stn, dir: t.dir }); } else if (t.stn < 0 && d < 1) { t.st = 'off'; t.side = t.dir > 0 ? 'E' : 'W'; t.dwell = 14; t.v = 0; }
+    } else { t.dwell -= dt; if (t.waitFor > 0) { t.waitFor = t.cars.includes(S.player.veh) ? t.waitFor - dt : 0; if (t.waitFor > 0) t.dwell = Math.max(t.dwell, 3); } if (t.dwell < 2 && t.dwell > 1.2) { const P = S.player; if (this.linger(t, Math.abs(P.x - t.x) < 27 && Math.abs(P.z - S.veh[t.cars[1]].z) < 7 && Math.abs(P.y - t.y) < 3) && S.t - t.arr < 26) t.dwell = 2; } if (t.dwell <= 0) { this.sim.emit({ type: 'trainLeave', station: t.stn, dir: t.dir }); t.stn = this.next(t); t.st = 'run'; t.v = .1; } }
     const z = this.sim.city.map.rail.tracks.find(q => q.dir === t.dir).z; t.cars.forEach((id, k) => { const v = S.veh[id]; v.mode = t.st === 'off' ? 'off' : 'rail'; v.x = t.x - t.dir * (k - 1) * 16.4; v.y = t.st === 'off' ? -50 : t.y; v.z = z; v.yaw = -t.dir * Math.PI / 2; v.v = t.v; v.flags = VF.LIGHTS | (this.open(t) ? VF.DOORS : 0); });
   }
   next(t) { let b = -1, bd = 1e9; for (const s of this.stations) { const d = (s.x - t.x) * t.dir; if (d > 5 && d < bd) { bd = d; b = s.i; } } return b; }
@@ -44,10 +46,11 @@ export class Transit {
   // ---- buses ----
   bus(b, dt) {
     const S = this.sim.S, v = S.veh[b.v], tr = this.sim.traffic, m = this.sim.min; b.cool -= dt; const p = S.people[b.driver], stop = this.stops[b.k];
-    if (b.st === 'stand') { if (b.driver >= 0 && !this.over()) { v.wait = 0; v.route = null; if (tr.go(v, { lane: this.hub.li, s: this.hub.at })) { b.k = this.hub.k; b.st = 'run'; } } return; }
+    if (b.st === 'stand') { if (b.driver >= 0 && !this.over()) { v.wait = 0; v.route = null; if (tr.go(v, { lane: this.hub.li, s: this.hub.at, near: 1.8 })) { b.k = this.hub.k; b.st = 'run'; } } return; }
     if (b.st === 'in') { if (v.there && v.mode === 'bay') { b.st = 'stand'; if (p) { b.driver = -1; v.driver = -1; outOf(this.sim, p, v); p.relieved = 1; } } return; }
-    if (b.st === 'run') { if (v.there) { b.st = 'stop'; b.dwell = 5; b.held = 0; v.route = this.route; v.hold = 1e7; this.sim.emit({ type: 'busArrive', stop: b.k, veh: b.v }); } return; }
+    if (b.st === 'run') { if (v.there) { b.st = 'stop'; b.dwell = 5; b.arr = S.t; b.you = null; b.held = 0; v.route = this.route; v.hold = 1e7; this.sim.emit({ type: 'busArrive', stop: b.k, veh: b.v }); } return; }
     v.flags = b.driver >= 0 || v.riders.length ? v.flags | VF.DOORS : v.flags & ~VF.DOORS; b.dwell -= dt;
+    if (b.dwell < 1.2) { const P = S.player; if (this.linger(b, Math.hypot(P.x - v.x, P.z - v.z) < 8.5 && Math.abs(P.y - v.y) < 2.5) && S.t - (b.arr || 0) < 30) b.dwell = 1.2; }
     if (this.over() && !v.riders.length && b.dwell <= 0) { v.flags &= ~VF.DOORS; v.hold = 0; v.route = null; if (tr.go(v, { bay: b.bay })) { b.st = 'in'; return; } }
     if (b.k === this.hub.k) { // crew change at the square
       const wait = S.people.find(o => o.job === 'busdriver' && o.busWait && o.on && o.veh < 0); if (p && !this.onShift(p, 4) && wait) { b.driver = -1; v.driver = -1; outOf(this.sim, p, v); p.relieved = 1; } else if (b.driver < 0 && wait && this.onShift(wait, 30)) { b.driver = wait.id; v.driver = wait.id; wait.busWait = 0; wait.veh = b.v; wait.seatNo = 0; wait.anim = A.drive; b.dwell = Math.max(b.dwell, 3); say(wait, 'Driving the bus', `The loop has ${this.stops.length} stops`); }
@@ -55,7 +58,7 @@ export class Transit {
     }
     // keep the distance to the bus in front
     const D = S.dep ||= {}; if (b.dwell <= 0 && b.held < 24 && S.t - (D[b.k] ?? -999) < this.lap / S.buses.length * .7) { b.held += dt; return; }
-    if (b.dwell <= 0) { D[b.k] = S.t; v.flags &= ~VF.DOORS; b.k = (b.k + 1) % this.stops.length; v.hold = 0; v.ri = this.route.indexOf(v.lane); tr.go(v, { lane: this.stops[b.k].li, s: this.stops[b.k].at }); b.st = 'run'; }
+    if (b.dwell <= 0) { D[b.k] = S.t; v.flags &= ~VF.DOORS; b.k = (b.k + 1) % this.stops.length; v.hold = 0; v.ri = this.route.indexOf(v.lane); tr.go(v, { lane: this.stops[b.k].li, s: this.stops[b.k].at, near: 1.8 }); b.st = 'run'; }
   }
   /** the last round has been driven */
   over() { const m = this.sim.min; return m > 1392 || m < 292; }
@@ -91,7 +94,7 @@ WAIT.platform = (sim, p, [a, b], st, dt) => {
   const S = sim.S, tn = sim.transit, dir = b === 'W' ? -1 : b === 'E' ? 1 : Math.sign(tn.stations[b].x - tn.stations[a].x); p.anim = st.t % 31 > 20 ? A.phone : A.idle; if (st.t > 400) { p.plat = -1; S.stat.missedTrain++; return true; }
   for (const t of S.trains) if (t.stn === a && t.dir === dir && tn.open(t)) { let bx = 1e9, bk = 0; for (let k = 0; k < 3; k++) for (const o of [-4, 4]) { const x = S.veh[t.cars[k]].x + o; if (Math.abs(x - p.x) < Math.abs(bx - p.x)) { bx = x; bk = k; } } const v = S.veh[t.cars[bk]], zz = v.z + (p.z > v.z ? 1.5 : -1.5), dx = bx - p.x, dz = zz - p.z, d = Math.hypot(dx, dz); p.anim = A.walk; p.speed = 2.2; if (d > .3) { const k = Math.min(1, 2.6 * dt / d); p.x += dx * k; p.z += dz * k; p.yaw = Math.atan2(-dx, -dz); t.dwell = Math.max(t.dwell, Math.min(1.6, d / 2.6 + .3)); return false; } board(sim, p, v); pay(sim, p, S.world, 2); p.plat = -1; S.stat.trainRides++; return true; } return false;
 };
-WAIT.outTrain = (sim, p) => { p.vis = 0; if (sim.min > 85 && sim.min < 278) return false; for (const t of sim.S.trains) if (t.st === 'off' && t.side === (p.side ? 'E' : 'W') && t.dwell < 8) { p.vis = 1; p.far = 0; p.at = 'way'; p.place = 0; board(sim, p, sim.S.veh[t.cars[p.id % 3]]); pay(sim, p, sim.S.world, 2); return true; } return false; };
+WAIT.outTrain = (sim, p) => { p.vis = 0; if (sim.min > 85 && sim.min < 234) return false; for (const t of sim.S.trains) if (t.st === 'off' && t.side === (p.side ? 'E' : 'W') && t.dwell < 8) { p.vis = 1; p.far = 0; p.at = 'way'; p.place = 0; board(sim, p, sim.S.veh[t.cars[p.id % 3]]); pay(sim, p, sim.S.world, 2); return true; } return false; };
 WAIT.trainRide = (sim, p, [b], st) => { if (p.veh < 0) return true; p.anim = p.seatNo > 16 ? A.idle : A.sit; const S = sim.S, tn = sim.transit, t = S.trains.find(t => t.cars.includes(p.veh)); if (!t) return true; if (b === 'X') { if (t.st !== 'off' || st.t < 10) return false; unboard(sim, p); p.veh = -1; return true; } if (t.stn === b && tn.open(t)) { const v = unboard(sim, p), s = tn.stations[b], pi = s.platforms.findIndex(q => (q.z > 120) === (t.dir > 0)), z = v.z + (s.platforms[pi].z > v.z ? 1 : -1) * 2.1, x = v.x + (p.id % 2 ? 4 : -4); p.veh = -1; const n = s.n[pi].reduce((m, q) => Math.abs(q.x - x) < Math.abs(m.x - x) ? q : m); placeAt(sim, p, x, s.platforms[pi].y, z, null, n.node, sim.city.place[n.node]); p.vis = 1; return true; } return false; };
 WAIT.driveBus = (sim, p, a, st) => { p.anim = p.veh >= 0 ? A.drive : A.idle; if (p.relieved) { p.relieved = 0; p.busWait = 0; return true; } if (p.veh < 0 && st.t > 60 && !sim.transit.onShift(p, 0)) { p.busWait = 0; return true; } return false; };
 FN.busIn = (sim, p, n) => { const b = sim.S.buses[n], v = sim.S.veh[b.v]; if (b.driver >= 0 || b.st !== 'stand') { p.busWait = 1; return; } release(sim, p); b.driver = p.id; v.driver = p.id; p.veh = b.v; p.seatNo = 0; p.anim = A.drive; p.relieved = 0; p.busWait = 0; say(p, 'Driving the bus', `The loop has ${sim.transit.stops.length} stops`); };

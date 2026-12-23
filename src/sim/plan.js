@@ -14,7 +14,7 @@ export function workplace(sim, p) {
 }
 /** minutes to allow for the way to work: the map's guess, corrected by what one's own trips have really taken */
 export function wayToWork(sim, p) { const n = workplace(sim, p), g = n < 0 ? 75 : estimate(sim, p, n); return p.job === 'commuter' ? g + 105 : g; }
-export const lead = (sim, p, way = wayToWork(sim, p)) => p.at === 'home' ? Math.min(p.job === 'commuter' ? 270 : 185, way * (p.ratio || 1.15) + (p.slack || 0) + 11) : way * Math.max(1.35, p.ratio || 1.15) + (p.slack || 0) + 16;
+export const lead = (sim, p, way = wayToWork(sim, p)) => p.at === 'home' ? Math.min(p.job === 'commuter' ? 280 : 245, way * (p.ratio || 1.15) + (p.slack || 0) + 11) : way * Math.max(1.35, p.ratio || 1.15) + (p.slack || 0) + 16;
 /** how long until this person has to set off; huge when there is nothing to hurry for */
 export function minutesLeft(sim, p) { if (!p.shift || p.on || p.guest || p.far || sim.S.t < (p.offUntil || 0) - 60) return 1e9; const m = sim.min, t = p.shift[0] * 60 - m; if (t < -200 || t > 460 || !onDuty(p, (sim.S.day - 1) % 7)) return 1e9; return t - lead(sim, p); }
 export function setOff(sim, p) { if (!p.comm) p.comm = [sim.S.t, Math.max(10, wayToWork(sim, p))]; }
