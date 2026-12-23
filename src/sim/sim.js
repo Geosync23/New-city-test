@@ -27,8 +27,10 @@ export class Sim {
     // loading bays in front of the shops that have no yard of their own
     for (const k of ['cafe', 'clothes']) { if (this.kinds[k] < 0) continue; const D = c.to(this.doorNode(this.kinds[k])).d; let b = null; for (const B of c.bays) if (B.kind === 'kerb' && (!b || D[B.node] < D[b.node])) b = B; if (!b) continue; for (const B of c.bays) if (B !== b && B.kind === 'kerb' && B.lane === b.lane && Math.abs(B.s - b.s) < 7) B.kind = 'keep'; b.kind = 'load'; b.b = this.kinds[k]; }
     this.head = new Int32Array(HN); this.next = new Int32Array(600); this.moving = [];
-    if (o.save) { this.S = typeof o.save === 'string' ? JSON.parse(o.save) : o.save; this.R = new Rng(this.S.rng); } else this.fresh(o.seed ?? 7);
-    this.traffic = new Traffic(this); this.shops = new Shops(this); this.transit = new Transit(this); this.theatre = new Theatre(this); if (!o.save) this.people(); this.depot = new Depot(this); if (!o.save) this.stock(); this.player = new Player(this);
+    this.sig = [c.N, c.spots.length, c.bays.length, c.lanes.length, PRODUCTS.length, 1].join(); let old = o.save ? typeof o.save === 'string' ? JSON.parse(o.save) : o.save : null; if (old && old.sig !== this.sig) { this.migrated = old; old = null; o = { ...o, save: null }; }
+    if (old) { this.S = old; this.R = new Rng(old.rng); } else this.fresh(o.seed ?? 7);
+    if (this.migrated) this.adopt(this.migrated);
+    this.traffic = new Traffic(this); this.shops = new Shops(this); this.transit = new Transit(this); this.theatre = new Theatre(this); if (!o.save) this.people(); if (this.oldFriends) for (const id in this.oldFriends) if (this.S.people[id]) this.S.player.friends[id] = this.oldFriends[id]; this.depot = new Depot(this); if (!o.save) this.stock(); this.player = new Player(this);
     for (const L of c.lanes) L.q = []; for (const k of c.conns) k.q = [];
   }
   fresh(seed) {
@@ -38,6 +40,8 @@ export class Sim {
       biz: c.b.map((b, i) => ({ b: i, kind: b.kind, money: 3000, wages: 0, sales: 0, hours: HOURS[b.kind] || null, open: 0, back: {}, ready: {}, shelves: [], displays: [], pallets: [], dishes: 0 })),
       player: { money: 640, needs: { food: .55, energy: .9, hygiene: .7, fun: .5, social: .35, fitness: .5 }, bag: {}, basket: {}, furniture: [], garments: [], goods: {}, waiting: [], carrying: -1, job: { on: 0, van: 3, parcels: [], done: 0, rating: 0, earned: 0 }, friends: {}, ticket: 0, x: 0, y: -50, z: 0, yaw: 0, spd: 0, place: 0, veh: -1, co: null, lift: null } };
   }
+  /** the town has been rebuilt since this game was saved: keep what belongs to the player and the date, let everybody else start the day anew */
+  adopt(m) { const S = this.S, p = m.player || {}, P = S.player; S.day = m.day || 1; S.t = (S.day - 1) * DAY + 200; for (const k of ['money', 'needs', 'furniture', 'garments']) if (p[k] != null) P[k] = p[k]; for (const k of ['bag', 'goods']) for (const it in p[k] || {}) if (PROD[it]) this.make(P[k], it, p[k][it]); this.oldFriends = p.friends || {}; }
   people() {
     const S = this.S, c = this.city, R = this.R, map = c.map; populate(this); const mina = S.people.find(p => p.key === 'neighbour'); if (mina && this.liftOf[mina.home] >= 0) mina.floor = 10;
     for (const p of S.people) { if (p.home < 0) { p.at = 'out'; p.vis = 0; p.y = -50; continue; } const n = homeNode(this, p), N = c.nodes[n]; p.x = N[0]; p.y = N[1]; p.z = N[2]; p.node = n; p.place = p.home + 1; p.at = 'home'; const h = S.homes[p.hh]; if (!h.stocked) { h.stocked = 1; for (let i = 0; i < 1 + h.who.length * R.r(2, 8); i++) { const f = R.pick(PRODUCTS.filter(q => q.shop === 'grocery' && q.food > .09)); this.make(h.pantry, f.id, 1); } } }
@@ -122,8 +126,8 @@ export class Sim {
   }
   board() { const o = []; for (const s of this.transit.stations) for (const dir of [-1, 1]) { let b = 999; for (const t of this.S.trains) if (t.st !== 'off' && t.dir === dir) { const d = (s.x - t.x) * dir; if (d > -2) b = Math.min(b, d / 13 + (t.st === 'stop' && t.stn !== s.i ? 14 : 0)); } o.push({ station: s.name, dir: dir > 0 ? 'east' : 'west', min: b < 900 ? Math.round(b) : null }); } return o; }
   info() { const S = this.S, c = this.city, byKey = {}; for (const p of S.people) if (p.key) byKey[p.key] = p.id; return { people: S.people.map(p => ({ id: p.id, key: p.key, name: p.name, short: p.short, age: p.age, sex: p.sex, role: p.role, seed: p.seed, home: p.home, flat: p.flat, job: p.jobName })), vehicles: S.veh.map(v => ({ id: v.id, kind: v.kind, owner: v.owner, colour: v.colour })), byKey, playerCar: S.playerCar, vans: S.vans.map(v => v.v), cabs: S.cabs.map(c => c.v), buses: S.buses.map(b => b.v), trains: S.trains.map(t => t.cars), buildings: c.b.length }; }
-  save() { this.S.rng = this.R.s; return JSON.stringify(this.S, q3); }
+  save() { this.S.rng = this.R.s; this.S.sig = this.sig; return JSON.stringify(this.S, q3); }
   /** bring the town to life before the player arrives */
-  warm(until = 480) { while (this.min < until && this.S.day === 1) this.tick(); this.events.length = 0; }
+  warm(until = 480) { const d = this.S.day; while (this.min < until && this.S.day === d) this.tick(); this.events.length = 0; }
 }
 export { sum, add, cap, kid, unboard, FN };
