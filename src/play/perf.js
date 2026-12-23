@@ -15,22 +15,23 @@ export function probe({ gpu = '', cores = 4, mem = 4, coarse = false, px = 1e6 }
 }
 export function createPerf(G, resize) {
   const gpu = gpuName(G.renderer.getContext()), coarse = globalThis.matchMedia?.('(pointer:coarse)').matches ?? false, [tier, why, start = 1] = probe({ gpu, cores: navigator.hardwareConcurrency, mem: navigator.deviceMemory, coarse, px: innerWidth * innerHeight * (devicePixelRatio || 1) ** 2 });
-  const N = 60, win = new Float32Array(N), sorted = new Float32Array(N), hist = new Float32Array(240); let n = 0, hold = 4, good = 0, box = null, tShow = 0, hi = 0, lastEv = '', evT = -9, clock = 0; const ceil = { q: 2, until: 0 }, hitches = [];
-  const P = { gpu, tier, why, res: start, p50: 16, p95: 16, fps: 60, hitches, changes: 0, MIN: [0.55, 0.6, 0.6],
+  const N = 60, win = new Float32Array(N), sorted = new Float32Array(N), hist = new Float32Array(240); let n = 0, hold = 4, good = 0, box = null, tShow = 0, hi = 0, lastEv = '', evT = -9, clock = 0; const caps = [0, 1, 2].map(() => ({ r: 1, until: 0, wait: 25 })), lock = { q: 9, until: 0, wait: 60 }, hitches = []; let bad = 0;
+  const P = { gpu, tier, why, res: start, p50: 16, p95: 16, p90: 16, fps: 60, hitches, changes: 0, MIN: [0.55, 0.6, 0.6],
     /** one real frame of raw seconds */
     frame(raw, cpu) {
       const ms = raw * 1000; clock += raw; hist[hi = (hi + 1) % 240] = ms; win[n++ % N] = ms; if (ms > 55 && clock > 3) { hitches.push({ t: clock, ms: Math.round(ms), cpu: Math.round(cpu), why: clock - evT < 1.2 ? lastEv : '' }); if (hitches.length > 30) hitches.shift(); }
-      if (n % 15 === 0) { sorted.set(win); sorted.sort(); P.p50 = sorted[N >> 1]; P.p95 = sorted[Math.floor(N * 0.93)]; let s = 0; for (const v of win) s += v; P.fps = 1000 * N / Math.max(1, s); } if (box && clock > tShow) { tShow = clock + 0.5; draw(cpu); }
+      if (n % 15 === 0) { sorted.set(win); sorted.sort(); P.p50 = sorted[N >> 1]; P.p95 = sorted[Math.floor(N * 0.95)]; P.p90 = sorted[Math.floor(N * 0.88)]; let s = 0; for (const v of win) s += v; P.fps = 1000 * N / Math.max(1, s); } if (box && clock > tShow) { tShow = clock + 0.5; draw(cpu); }
       if (G.fixedQuality || document.hidden || G.query.has('test')) return; if ((hold -= raw) > 0 || n < N) return;
-      // half the frames late = too heavy; a steady run on time = try for more, and remember what was too much
-      if (P.p50 > 19.5) { good = 0; const f = clamp(Math.sqrt(16 / P.p50), 0.78, 0.94); if (P.res > P.MIN[G.quality] + 0.01) set(G.quality, Math.max(P.MIN[G.quality], P.res * f)); else if (G.quality > 0) { ceil.q = G.quality - 1; ceil.until = clock + 90; set(G.quality - 1, 0.85); } else hold = 5; }
-      else if (P.p95 < 21) { good += raw; if (good > 7) { good = 0; if (P.res < 0.995) set(G.quality, Math.min(1, P.res + 0.08)); else if (G.quality < 2 && (G.quality < ceil.q || clock > ceil.until) && !(coarse && G.quality >= 1 && P.p95 > 18.5)) { ceil.q = 2; set(G.quality + 1, 0.8); ceil.trial = clock; } } } else good = Math.max(0, good - raw);
+      // late frames: fewer pixels, then a lighter level. A steady run on time: try for more, but remember what was too much and wait longer each time
+      const late = P.p50 > 19.5 ? 2 : P.p90 > 21 ? 1 : 0, c = caps[G.quality]; bad = late ? bad + raw * late : Math.max(0, bad - raw * 0.5); if (late) good = 0; else good += raw;
+      if (bad > 2.2) { bad = 0; const f = late === 2 ? clamp(Math.sqrt(15.5 / P.p50), 0.76, 0.92) : 0.92, r = P.res * f; if (P.res >= c.r - 0.005 || c.r === 1) c.wait = Math.min(480, c.wait * 1.8); c.r = Math.min(c.r, Math.max(P.MIN[G.quality], P.res - 0.05)); c.until = clock + c.wait; if (r > P.MIN[G.quality] - 0.02 && !(G.quality > tier && r < 0.8)) set(G.quality, Math.max(P.MIN[G.quality], r)); else if (G.quality > 0) { lock.q = G.quality; lock.wait = Math.min(900, lock.wait * 2.5); lock.until = clock + lock.wait; set(G.quality - 1, 0.95); } else hold = 5; }
+      else if (good > 7) { good = 0; if (clock > c.until) c.r = 1; if (P.res < c.r - 0.02) set(G.quality, Math.min(c.r, P.res + 0.08)); else if (P.res > 0.97 && G.quality < 2 && !(G.quality + 1 >= lock.q && clock < lock.until)) set(G.quality + 1, 0.85); }
     },
     /** the moment before something heavy: do not judge the next second */
     pause(s = 1.5) { hold = Math.max(hold, s); }, toggle(on = !box) { if (!on) { box?.remove(); box = null; return; } box = el('div', 'pl-perf', '', G.playRoot); box.dataset.ui = 1; box.onclick = () => { try { navigator.clipboard.writeText(box.innerText); G.ui?.toast?.('Copied.'); } catch { } }; tShow = 0; },
     report: () => ({ fps: +P.fps.toFixed(0), p50: +P.p50.toFixed(1), p95: +P.p95.toFixed(1), q: G.quality, res: +P.res.toFixed(2), gpu, why, hitches: hitches.slice(-8) }),
   };
-  function set(q, r) { P.res = r; P.changes++; hold = q === G.quality ? 1.6 : 4; n = 0; if (q !== G.quality) G.setQuality(q); else resize(); }
+  function set(q, r) { P.res = r; P.changes++; good = bad = 0; hold = q === G.quality ? 1.6 : 4; n = 0; if (q !== G.quality) G.setQuality(q); else resize(); }
   function draw(cpu) {
     const w = Math.max(...hist), s = G.world?.stats || G.renderer.info.render, cv = G.renderer.domElement, h = hitches.slice(-3).reverse().map(q => `${q.ms} ms ${q.why ? 'at ' + q.why : ''}`).join('<br>');
     box.innerHTML = `<b>${P.fps.toFixed(0)} fps</b> middle ${P.p50.toFixed(1)} ms, slow ${P.p95.toFixed(1)}, worst ${w.toFixed(0)}<br>Level ${['light', 'medium', 'rich'][G.quality]}${G.fixedQuality ? ' (fixed)' : ''}, pixels ${Math.round(P.res * 100)}% ${cv.width}x${cv.height}<br>Game ${cpu.toFixed(1)} ms, town ${(G.sim?.ms ?? 0).toFixed?.(1) ?? '-'} ms<br>${s.calls} draws, ${Math.round((s.tris ?? s.triangles) / 1000)}k triangles<br>${gpu.replace(/ANGLE \(|\)$/g, '').slice(0, 44)}, ${navigator.hardwareConcurrency || '?'} cores${h ? '<br>Hitches: ' + h : ''}`;

@@ -1,0 +1,10 @@
+// the automatic picture quality against pretend phones. node test/perf.mjs
+globalThis.innerWidth = 412; globalThis.innerHeight = 915; globalThis.devicePixelRatio = 2.6; globalThis.document = { hidden: false, createElement: () => ({}) }; globalThis.addEventListener = () => { }; globalThis.matchMedia = () => ({ matches: true });
+const { createPerf } = await import('../src/play/perf.js'); const { createBus } = await import('../src/play/util.js'); let bad = 0;
+/** cost of a frame in ms at level q and pixel share r for a device of a given strength (1 = level 1 at full pixels takes 12 ms) */
+for (const [name, gpu, power, spike, want] of [['strong phone', 'Adreno (TM) 750', 1.5, 0, m => m.fps > 57 && m.q >= 1], ['middle phone', 'Adreno (TM) 619', 0.8, 0, m => m.fps > 52], ['weak phone', 'Mali-G52', 0.45, 0, m => m.fps > 45 && m.q === 0], ['hot phone', 'Adreno (TM) 730', 1.2, 1, m => m.fps > 50]]) {
+  let ch = 0; const G = { quality: 1, renderer: { getContext: () => ({ getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 1 }), getParameter: () => gpu }) }, query: { has: () => false }, bus: createBus(), playRoot: { append() { } } }, P = createPerf(G, () => { ch++; }); G.quality = P.tier; G.setQuality = q => { G.quality = q; ch++; }; let t = 0, late = 0, n = 0, seen = [], tail = 0, tn = 0;
+  while (t < 240) { const heat = spike && t > 80 && t < 150 ? 0.55 : 1, work = ([7, 12, 20][G.quality] * (0.35 + 0.65 * P.res ** 2)) / power / heat, ms = Math.max(1, Math.ceil((work + Math.random() * 1.5) / 16.67)) * 16.67; P.frame(ms / 1000, 2); t += ms / 1000; n++; if (t > 200) { tail += ms; tn++; } if (seen.at(-1) !== G.quality + '/' + P.res.toFixed(2)) seen.push(G.quality + '/' + P.res.toFixed(2)); }
+  const m = { fps: 1000 * tn / tail, q: G.quality, r: P.res }, ok = want(m) && P.changes < 40; bad += !ok; console.log(ok ? 'ok  ' : 'FAIL', name.padEnd(13), `starts at level ${P.tier}, ends ${m.q} with ${(m.r * 100).toFixed(0)}% pixels at ${m.fps.toFixed(0)} fps, ${P.changes} changes: ${seen.slice(0, 12).join(' ')}`);
+}
+process.exit(bad ? 1 : 0);

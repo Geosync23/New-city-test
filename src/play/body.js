@@ -12,7 +12,7 @@ export function createBody(space, pos) {
       if (b.floor && !b.air) { const sl = (b.floor.y1 - b.floor.y0) / (2 * b.floor.hz); if (Math.abs(sl) > 0.25) top *= run ? 0.8 : 0.9; }
       // steer the velocity instead of replacing it: arcs at speed, snap when slow
       const tx = mag > 0.02 ? wx / mag * top : 0, tz = mag > 0.02 ? wz / mag * top : 0, dvx = tx - s.vx, dvz = tz - s.vz, dl = Math.hypot(dvx, dvz) || 1; const same = (s.vx * tx + s.vz * tz) > 0;
-      const acc = (b.air ? 5 : top < 0.05 ? 24 : same ? 17 : 30) * dt, k = Math.min(1, acc / dl), ox = s.vx, oz = s.vz; s.vx += dvx * k; s.vz += dvz * k;
+      const acc = (b.air ? 5 : top < 0.05 ? 24 : same ? (Math.hypot(s.vx, s.vz) < 2.4 ? 27 : 17) : 32) * dt, k = Math.min(1, acc / dl), ox = s.vx, oz = s.vz; s.vx += dvx * k; s.vz += dvz * k;
       const sp = Math.hypot(s.vx, s.vz), x0 = b.x, z0 = b.z, y0 = b.y;
       if (sp > 0.01) {
         const free = space.walk(b, s.vx * dt, s.vz * dt, { drop: s.careful || b.room != null ? 0.55 : 1.6 });
