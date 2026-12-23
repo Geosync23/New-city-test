@@ -39,7 +39,7 @@ async function boot() {
 /** a new life starts on the pavement in front of the tower, looking at its door */
 function arrival() { const d = G.map.B?.('apartment')?.doors?.[0]; if (!d) return null; const a = d.yaw ?? d.rot ?? 0, x = d.x - Math.sin(a) * 6.5 + Math.cos(a) * 1.5, z = d.z - Math.cos(a) * 6.5 - Math.sin(a) * 1.5; return { x, z, y: G.map.groundY(x, z), rot: a + Math.PI - 0.12 }; }
 function start() {
-  const spot = G.spot, sv = G.save.get('at', null), at = spot(Q.get('at')) || (Q.has('xz') ? (([x, z, y]) => ({ x: +x, z: +z, y: y ? +y : undefined }))(Q.get('xz').split(',')) : null) || (sv && isFinite(sv.x) ? sv : null) || G.story?.startAt || arrival() || spot('start') || spot('lobby.desk') || spot('flat.sofa') || { x: 0, z: 0 }; G.player.teleport(at);
+  const spot = G.spot, sv = G.save.get('at', null), at = spot(Q.get('at')) || (Q.has('xz') ? (([x, z, y]) => ({ x: +x, z: +z, y: y ? +y : undefined }))(Q.get('xz').split(',')) : null) || G.sim.info?.resume || (sv && isFinite(sv.x) ? sv : null) || G.story?.startAt || arrival() || spot('start') || spot('lobby.desk') || spot('flat.sofa') || { x: 0, z: 0 }; G.player.teleport(at);
   if (Q.has('min')) { G.clock.min = +Q.get('min'); }
 }
 let W = 0, H = 0, dpr = 1, res = 1; function resize() { W = innerWidth; H = innerHeight; if (!W || !H) return; const max = [1.0, 1.5, 2][G.quality]; dpr = Math.min(devicePixelRatio || 1, max) * res; G.camera.aspect = W / H; G.camera.updateProjectionMatrix(); if (G.world?.resize) G.world.resize(W, H, dpr); else { renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); } }
