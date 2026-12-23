@@ -18,7 +18,7 @@ export function travel(sim, p, node, o = {}) {
   const c = sim.city, S = sim.S, q = p.q; if (p.at === 'home' && p.vis === 0) { q.push(['fn', 'leaveHome']); } p.at = 'way';
   const D = c.to(node).d, d = D[p.node]; if (d < 150 || d > 1e8) return 'walk'; const tw = d / p.pace; let best = 'walk', bt = tw * 1.4, how = null; const R = sim.R;
   if (p.age > 18 && p.car >= 0) { const v = S.veh[p.car]; if (v.mode === 'bay' && v.driver < 0) { const cn = c.bays[v.bay].node, dc = c.to(cn).d[p.node]; if (dc < 120) { const b = bayNear(sim, node); if (b >= 0) { const t = dc / p.pace + 25 + (d - dc * .5) / 6 + D[c.bays[b].node] / p.pace; if (t < bt * .95) { best = 'car'; bt = t; how = b; } } } } }
-  if (sim.transit) { const r = sim.transit.plan(p.node, node, p.pace); if (r && r.t < bt * .92) { best = r.kind; bt = r.t; how = r; } }
+  if (sim.transit) { const r = sim.transit.plan(p.node, node, p.pace, p.job === 'busdriver'); if (r && r.t < bt * .92) { best = r.kind; bt = r.t; how = r; } }
   if (best === 'walk' && d > 260 && p.money > 120 && !kid(p) && R.chance(o.rush ? .5 : .1)) best = 'cab';
   if (best === 'car') { q.push(['say', 'Walking to the car'], ['node', c.bays[S.veh[p.car].bay].node], ['fn', 'getIn', p.car], ['fn', 'driveBay', p.car, how, node], ['wait', 'arrived', p.car], ['fn', 'getOut']); }
   else if (best === 'bus') q.push(['say', 'Taking the bus'], ['fn', 'toStop', how.a], ['wait', 'busStop', how.a, how.b], ['wait', 'busRide', how.b]); else if (best === 'train') q.push(['say', 'Taking the train'], ['fn', 'toPlatform', how.a, how.b], ['wait', 'platform', how.a, how.b], ['wait', 'trainRide', how.b]);
@@ -85,7 +85,7 @@ function leisure(sim, p) {
   const soon = p.shift && shiftNow(sim, p, 250), left = soon ? .03 : p.ticket === S.day && m > 860 ? .2 : 1; // no long outings shortly before work
   const larder = foodIn(h.pantry), folk = h.who.length;
   if (n.food < .6) { if (larder > .2) opt((.7 - n.food) * 3.2, () => p.at === 'home' ? atHome(sim, p) : goHome(sim, p, 'Going home to eat', 'Hungry, and there is food at home')); if (openFor(sim, K.cafe, estimate(sim, p, sim.doorNode(K.cafe)) + 20) && p.money > 25 && !(p.skip > S.t) && crowd(sim) < 12) opt((.75 - n.food) * (larder > .2 ? 2 : 4) * left, () => sim.shops.cafeVisit(p, 'Hungry')); }
-  if (grown && !h.shop && larder < folk * .8 && !soon && p.money > 20 && openFor(sim, K.grocery, estimate(sim, p, sim.doorNode(K.grocery)) + 30)) opt((1.4 - larder / folk) * 2.6 * left, () => sim.shops.groceryVisit(p));
+  if (grown && !(h.shop && S.t - h.shop < 420) && larder < folk * .8 && !soon && p.money > 20 && openFor(sim, K.grocery, estimate(sim, p, sim.doorNode(K.grocery)) + 30)) opt((1.4 - larder / folk) * 2.6 * left, () => sim.shops.groceryVisit(p));
   if (p.at === 'home') { if (n.hygiene < .5 || n.food < .5 && larder > .2) opt(1.6, () => atHome(sim, p)); opt(.35 + (1 - n.energy) * .9 - (p.idle || 0) * .12, () => atHome(sim, p)); } else opt(.3 + (1 - n.energy) * 1.6 + (m > 1230 ? .8 : 0), () => goHome(sim, p));
   if (m > 420 && m < 1230 && !soon) {
     if (p.age > 15 && n.fitness < .55 && p.money > 40 && openFor(sim, K.gym, 60)) opt((.75 - n.fitness) * 1.3 * left, () => sim.shops.gymVisit(p));

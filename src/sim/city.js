@@ -90,5 +90,5 @@ export class City {
     while (h.size) { const u = h.pop(); for (const c of rev[u]) { const w = d[u] + this.lanes[u].len + c.len + (c.turn > 0 ? 14 : c.turn < 0 ? 5 : 0) + 8; if (w < d[c.from]) { d[c.from] = w; nx[c.from] = c.i; h.push(w, c.from); } } }
     t = { d, nx }; this.lt.set(dest, t); return t;
   }
-  nearLane(x, z, y) { let b = null; for (const L of this.lanes) { const n = L.c.near(x, z), at = L.c.at(n.s), d = n.d + (y == null ? 0 : Math.abs(at.y - y) * 2); if (n.s < 4 || n.s > L.len - 4) continue; if (!b || d < b.d) b = { d, s: n.s, lane: L.i }; } return b; }
+  nearLane(x, z, y) { let b = null; for (const L of this.lanes) { const n = L.c.near(x, z); n.s = Math.max(Math.min(5, L.len / 2), Math.min(L.len - 5, n.s)); const at = L.c.at(n.s), d = Math.hypot(at.x - x, at.z - z) + (y == null ? 0 : Math.abs(at.y - y) * 2); if (!b || d < b.d) b = { d, s: n.s, lane: L.i }; } return b; }
 }
