@@ -7,7 +7,7 @@ const L = 'Abbas Adler Aguilar Akande Almeida Arden Bakker Barlow Bello Bianchi 
 // [job id, building kind, role (clothes), how many, start, end, wage per hour, words, days off per week]
 export const JOBS = [
   ['cashier', 'grocery', 'grocer', 2, 6.7, 14.3, 11, 'cashier'], ['cashier', 'grocery', 'grocer', 2, 13.8, 21.4, 11, 'cashier'], ['packer', 'grocery', 'grocer', 2, 5.4, 13.6, 10, 'shelf packer'], ['packer', 'grocery', 'grocer', 3, 13.7, 22.2, 10, 'shelf packer'], ['stockman', 'grocery', 'loader', 2, 5.4, 13.4, 11, 'stock hand'],
-  ['runner', 'grocery', 'grocer', 1, 7.5, 15.5, 11, 'errand runner'], ['runner', 'grocery', 'grocer', 1, 10.5, 18.5, 11, 'errand runner'],
+  ['runner', 'grocery', 'grocer', 1, 7.5, 15.5, 11, 'errand runner'], ['runner', 'grocery', 'grocer', 2, 10, 18, 11, 'errand runner'],
   ['barista', 'cafe', 'barista', 1, 11.5, 20.3, 11, 'barista'], ['cook', 'cafe', 'cook', 1, 6.8, 14.4, 12, 'cook'], ['cook', 'cafe', 'cook', 1, 13.5, 20.3, 12, 'cook'], ['waiter', 'cafe', 'barista', 1, 8, 16, 10, 'waiter'],
   ['loader', 'depot', 'loader', 1, 5.4, 13.6, 12, 'loader'], ['sorter', 'depot', 'loader', 4, 5.6, 14, 11, 'parcel sorter'], ['courier', 'depot', 'courier', 6, 6.6, 17.2, 13, 'courier'], ['loader', 'depot', 'loader', 1, 11, 19, 12, 'loader'], ['sorter', 'depot', 'loader', 2, 12, 19, 11, 'parcel sorter'],
   ['tailor', 'clothes', 'clerk', 1, 9, 17, 12, 'shop assistant'], ['tailor', 'clothes', 'clerk', 1, 12.5, 20.2, 12, 'shop assistant'], ['seller', 'furniture', 'clerk', 1, 9, 17, 12, 'furniture seller'], ['seller', 'furniture', 'clerk', 1, 12.5, 20.2, 12, 'furniture seller'],
