@@ -4,6 +4,7 @@ import { STEPS, byId, SIDES, TALKS, REPLIES, HINTS, finale } from './script.js';
 /** host: {say,pick,toast,banner,msg,hint,sfx,wait,direct,release,give,gift,has,earn,ticket,collect,waiting,uniform,summary,credits,shot,music,hour(),day(),place(),goal(o),save(s),stepDone(id),inBuilding(id)} */
 export function createEngine(H, saved) {
   const S = { v: 2, step: STEPS[0].id, f: {}, sides: {}, done: {}, began: {}, ended: {}, day: 1, dayStart: H.simDay?.() ?? 1, ...(saved || {}) }; let roofT = 0, running = false, hint = null, hintT = 0, job = null, talking = false, dead = false, lastSig = '', waitingFor = null;
+  for (const q of STEPS) for (const k in q.talk || {}) if (S.f['told.' + q.id] && !S.f['met.' + k]) delete S.f['told.' + q.id];   // closed in the middle of a conversation: have it again
   const save = () => H.save({ ...S }), x = {
     f: S.f, get day() { return S.step === 'free' ? Math.max(4, H.simDay()) : S.day; }, get hour() { return H.hour(); }, set(k, v) { S.f[k] = v; save(); }, inPlace: p => H.inBuilding(p), side(id) { if (!S.sides[id]) { S.sides[id] = 1; save(); } },
     say: (k, t, m) => H.say(k, t, m), async pick(k, t, c, m) { const r = await H.say(k, t, m, Object.entries(c).map(([id, label]) => ({ id, label }))); return r ?? Object.keys(c)[0]; }, hint(id) { const h = HINTS[id]; if (h && !S.f['hint.' + id]) { hint = id; hintT = 0; } },
@@ -31,7 +32,7 @@ export function createEngine(H, saved) {
     },
     /** a person is addressed. true = the story handled it */
     async talk(key) {
-      if (talking) return true; talking = true; try { const s = step(); if (key && s.day <= x.day) { for (const q of STEPS) { if (q.day > x.day || !q.talk?.[key] || S.f['told.' + q.id]) continue; if (q.i > s.i + (q.day === x.day && /coffee|work|june|hello|knock|sign/.test(q.id) ? 7 : 0)) continue; if (q.i < s.i && !/coffee|knock|hello/.test(q.id)) continue; if (q.id === 'unpack' && !H.waiting()) continue; if (q.id === 'sunset' && (!H.near?.('lookout.bench') || early(q) || late(q))) continue; if (q.id === 'june' && !H.inBuilding('theatre')) continue; S.f['told.' + q.id] = 1; await tryRun('talk ' + q.id, () => q.talk[key](x)); S.f['met.' + key] = 1; save(); return true; } }
+      if (talking) return true; talking = true; try { const s = step(); if (key && s.day <= x.day) { for (const q of STEPS) { if (q.day > x.day || !q.talk?.[key] || S.f['told.' + q.id]) continue; if (q.i > s.i + (q.day === x.day && /coffee|work|june|hello|knock|sign/.test(q.id) ? 7 : 0)) continue; if (q.i < s.i && !/coffee|knock|hello/.test(q.id)) continue; if (q.id === 'unpack' && !H.waiting()) continue; if (q.id === 'sunset' && (!H.near?.('lookout.bench') || early(q) || late(q))) continue; if (q.id === 'june' && !H.inBuilding('theatre')) continue; await tryRun('talk ' + q.id, () => q.talk[key](x)); S.f['told.' + q.id] = 1; S.f['met.' + key] = 1; save(); return true; } }
         if (key && s.id === 'free' && await days.talk(key)) { save(); return true; }
         const r = TALKS[key] ? await TALKS[key](x) : false; if (r) S.f['met.' + key] ??= 1; save(); return r; } catch (e) { console.error('story talk', key, e); return true; } finally { talking = false; }
     },
