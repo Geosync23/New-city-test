@@ -16,6 +16,8 @@ const SCORE = [   // theatre: opening waltz, night scene, finale gallop
   { bpm: 72, beats: 4, ch: 'Bm F#7 G D Em Bm C#m7b5 F#7 G A F#m Bm Em F#7 Bm Bm', m: '66:2 71:1 73:1 74:1.5 73:.5 70:2 71:1.5 74:.5 79:2 78:3 -:1 79:1 76:1 71:2 74:1 73:1 71:2 76:1.5 74:.5 73:1 71:1 73:3 -:1 74:1 79:1 83:2 81:1.5 79:.5 76:2 78:1 76:1 73:2 74:3 -:1 71:1 76:1 79:1.5 76:.5 78:1 76:1 73:1 70:1 71:3 -:1 -:4' },
   { bpm: 148, beats: 2, ch: 'G G C D7 G E7 Am D7 C Cm G E7 A7 D7 G G', m: '79:.5 78:.5 79:.5 83:.5 81:.5 79:.5 74:1 76:.5 77:.5 76:.5 72:.5 74:1 78:1 79:.5 78:.5 79:.5 83:.5 80:.5 83:.5 88:1 84:.5 83:.5 81:.5 76:.5 78:.5 81:.5 86:1 84:1 88:.5 84:.5 87:1 84:1 83:.5 79:.5 74:.5 79:.5 80:.5 83:.5 88:1 85:1 81:1 78:.5 81:.5 86:1 79:1 79:1 -:2' },
 ].map(t => ({ ...t, C: t.ch.split(' ').map(chord), M: mel(t.m) }));
+SCORE.push({ ...TRACKS[0], bpm: 132, beats: 4 });   // swing: the corner-shop tune in evening dress
+const SHOW = { waltz: 0, nocturne: 1, march: 2, swing: 3 };
 export function createMusic(ac, bus, rev, noise) {
   const hz = m => 440 * 2 ** ((m - 69) / 12), g0 = v => { const g = ac.createGain(); g.gain.value = v; return g; }, band = g0(0), orch = g0(0), wet = g0(0.22); band.connect(bus); orch.connect(bus); band.connect(wet).connect(rev); const ow = g0(0.5); orch.connect(ow).connect(rev);
   const hum = () => (Math.random() - 0.5) * 0.014;
@@ -47,8 +49,8 @@ export function createMusic(ac, bus, rev, noise) {
     return T.beats * sp;
   }
   function orchBar(t, b) {
-    const S = SCORE[Math.min(2, O.act | 0) % 3], sp = 60 / S.bpm, n = S.C.length, c = S.C[b % n], r = 36 + c.r, loud = Math.floor(b / n) % 2 ? 1.15 : 0.9; note(orch, t, hz(r + (r < 40 ? 12 : 0)), sp * 1.1, 0.2 * loud, 'bass'); const v = voicing(c, 60);
-    if (S.beats === 4) v.forEach(m => note(orch, t, hz(m), sp * 3.7, 0.026, 'str')); else for (let x = 1; x < S.beats || x === 1; x++) v.forEach(m => note(orch, t + x * sp * (S.beats === 2 ? 0.5 : 1), hz(m), sp * 0.3, 0.05, 'pizz'));
+    const S = SCORE[typeof O.act === 'string' ? SHOW[O.act] ?? 0 : Math.min(2, O.act | 0) % 3], sp = 60 / (O.tempo > 30 ? O.tempo * (S.beats === 3 ? 1.5 : 1) : S.bpm) * (O.dark ? 1.25 : 1), n = S.C.length, c = S.C[b % n], r = 36 + c.r, loud = Math.floor(b / n) % 2 ? 1.15 : 0.9; note(orch, t, hz(r + (r < 40 ? 12 : 0)), sp * 1.1, 0.2 * loud, 'bass'); const v = voicing(c, 60);
+    if (O.dark) { if (b % 2) return S.beats * sp; } else if (S.beats === 4) v.forEach(m => note(orch, t, hz(m), sp * 3.7, 0.026, 'str')); else for (let x = 1; x < S.beats || x === 1; x++) v.forEach(m => note(orch, t + x * sp * (S.beats === 2 ? 0.5 : 1), hz(m), sp * 0.3, 0.05, 'pizz'));
     const b0 = (b % n) * S.beats; for (const [x, m, d] of S.M.n) if (x >= b0 && x < b0 + S.beats) { const q = t + (x - b0) * sp; note(orch, q, hz(m), d * sp, 0.05 * loud, 'str'); note(orch, q, hz(m - 12), d * sp, 0.03 * loud, 'str'); if (Math.floor(b / n) % 2) note(orch, q, hz(m + (S.beats === 2 ? 0 : 12)), d * sp * 0.9, 0.022, 'clar'); } if (b % n === n - 1) for (let i = 0; i < 6; i++) hit(orch, t + sp * (S.beats - 1 + i / 6), 220, 'lowpass', 0.12, 0.2); return S.beats * sp;
   }
   function tuneBar(t) { for (const m of [57, 69, 76, 62]) note(orch, t + Math.random() * 0.8, hz(m + (Math.random() - 0.5) * 0.12), 2.6 + Math.random(), 0.026, 'str'); if (Math.random() < 0.8) { let m = 60 + Math.random() * 14 | 0; for (let i = 0; i < 7; i++) note(orch, t + 0.8 + i * 0.14, hz(m += [2, 2, 1, 2, -1][i % 5]), 0.13, 0.03, Math.random() < 0.5 ? 'clar' : 'str'); } if (Math.random() < 0.4) note(orch, t + 1.6, hz(45), 1.6, 0.05, 'clar'); return 2.7; }
@@ -57,5 +59,5 @@ export function createMusic(ac, bus, rev, noise) {
     if (!off) { const id = want === 'auto' ? null : want; if (cur === null || (id != null && id !== cur)) { cur = id ?? auto(); bar = 0; chorus = 0; next = Math.max(t + 0.1, id != null ? 0 : next); rest = 0; } if (next < t - 0.5) next = t + 0.1; while (next < t + 0.5) { const T = TRACKS[cur]; if (rest > 0) { rest--; next += 1; if (!rest) { cur = auto(); bar = 0; chorus = 0; } continue; } next += playBar(T, next, bar++); if (bar % T.C.length === 0) { chorus++; if (want === 'auto' && chorus >= 3) rest = 18 + Math.random() * 22 | 0; else if (want !== 'auto' && chorus >= 4) { cur = want = (cur + 1) % TRACKS.length; bar = 0; chorus = 0; } } } } else next = 0;
     if (on) { if (O.next < t - 0.5) { O.next = t + 0.15; O.bar = 0; } while (O.next < t + 0.5) O.next += O.m === 'play' ? orchBar(O.next, O.bar++) : tuneBar(O.next); }
   }, 120);
-  return { set(v) { want = typeof v === 'number' ? ((v % TRACKS.length) + TRACKS.length) % TRACKS.length : v === 'auto' ? 'auto' : null; if (want === 'auto') { cur = null; } }, mood(o) { M = o; }, orchestra(m, act, lv) { if (m !== O.m || act !== O.act) { O.bar = 0; } O.m = m; O.act = act; O.lv = lv; } };
+  return { set(v) { want = typeof v === 'number' ? ((v % TRACKS.length) + TRACKS.length) % TRACKS.length : v === 'auto' ? 'auto' : null; if (want === 'auto') { cur = null; } }, mood(o) { M = o; }, orchestra(m, act, lv, tempo, dark, part) { O.tempo = tempo; O.dark = dark; void part; if (m !== O.m || act !== O.act) { O.bar = 0; } O.m = m; O.act = act; O.lv = lv; } };
 }
