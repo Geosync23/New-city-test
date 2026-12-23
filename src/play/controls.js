@@ -42,7 +42,7 @@ export function createControls(G, root) {
       if (x || y) { run = !I.down('ShiftLeft', 'ShiftRight', 'AltLeft'); const l = Math.hypot(x, y); x /= l; y /= l; } else if (Math.hypot(pad.lx, pad.ly) > 0.02) { x = pad.lx; y = pad.ly; }
       else if (sp && stick.classList.contains('on')) { x = clamp((sp.x - sp.sx) / R, -1, 1); y = clamp((sp.y - sp.sy) / R, -1, 1); const l = Math.hypot(x, y); if (l < 0.12) x = y = 0; else if (l > 1) { x /= l; y /= l; } }
       const a = G.cam.moveYaw, s = Math.sin(a), k = Math.cos(a); c.x = k * x + s * y; c.z = -s * x + k * y; c.run = run;
-      if (iso && !pinch && (iso.moved > 10 || performance.now() - iso.t0 > 230) && P.state === 'walk') { const h = c.pick(iso.x, iso.y); if (h) { const dx = h.x - P.pos.x, dz = h.z - P.pos.z, l = Math.hypot(dx, dz); if (l > 0.35) { const m = clamp(l / 3.2, 0.3, 1); c.x = dx / l * m; c.z = dz / l * m; c.run = true; iso.moved = 99; } } }
+      if (iso && !pinch && (iso.moved > 10 || performance.now() - iso.t0 > 95) && P.state === 'walk') { const h = c.pick(iso.x, iso.y); if (h) { const dx = h.x - P.pos.x, dz = h.z - P.pos.z, l = Math.hypot(dx, dz); if (l > 0.35) { const m = clamp(l / 3.2, 0.3, 1); c.x = dx / l * m; c.z = dz / l * m; c.run = true; iso.moved = 99; } } }
       if (P.state === 'sit' && Math.hypot(c.x, c.z) > 0.4 && !P.frozen && !P.seat?.lock) P.stand(); if (pad.rx || pad.ry) G.cam.drag(pad.rx * dt * 520, pad.ry * dt * 420);
     } else {
       c.x = c.z = 0; let st = 0, th = 0, hand = I.down('Space', 'PadA') || !!held.hand; const v = Math.abs(P.vehicle?.body.speed || 0);
