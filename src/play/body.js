@@ -3,11 +3,15 @@ import { clamp, damp, dampAngle, wrap, yawOf, spring } from './util.js';
 export const WALK = 1.9, JOG = 4.7;
 export function createBody(space, pos) {
   const b = { x: pos.x, y: pos.y, z: pos.z, r: 0.29, h: 1.6, air: false, g: pos.y, room: null, floor: null, hitN: null };
+  let slip = 0, slipA = 0, blockT = 0;
   const s = {
     b, pos, vx: 0, vz: 0, vy: 0, yaw: 0, speed: 0, turn: 0, lean: { x: 0, v: 0 }, pitch: { x: 0, v: 0 }, vis: { x: 0, v: 0 }, phase: 0, airT: 0, vault: null, stuck: 0, maxSpeed: 1, landed: 0, careful: false,
     /** wish = world direction (length 0..1), run = jog allowed */
     step(dt, wx, wz, run) {
       const mag = Math.min(1, Math.hypot(wx, wz)); s.landed = 0; if (s.vault) return s.stepVault(dt);
+      // pressed flat against a post, a bin, a parked bike: go round it, as feet do without asking. Real walls stay walls
+      if (mag < 0.3) slip = blockT = 0; else if (slip > 0) { slip -= dt; const c = Math.cos(slipA), q = Math.sin(slipA), x = wx * c - wz * q; wz = wx * q + wz * c; wx = x; }
+      else if (blockT > 0.14 && !b.air) { blockT = 0; const ux = wx / mag, uz = wz / mag, y = b.y + 0.6; for (const a of [0.8, -0.8, 1.25, -1.25, 1.7, -1.7]) { const c = Math.cos(a), q = Math.sin(a), dx = ux * c - uz * q, dz = ux * q + uz * c, x = b.x + dx * 0.95, z = b.z + dz * 0.95; if (space.ray(b.x, y, b.z, x, y, z, b.r * 0.9) > 0.98 && space.ray(x, y, z, x + ux * 1.7, y, z + uz * 1.7, b.r * 0.9) > 0.98) { slipA = a; slip = 0.34; break; } } }
       let top = mag < 0.02 ? 0 : run ? (mag < 0.5 ? WALK * mag * 2 : WALK + (JOG - WALK) * (mag - 0.5) * 2) : WALK * Math.min(1, mag * 1.6); top *= s.maxSpeed;
       if (b.floor && !b.air) { const sl = (b.floor.y1 - b.floor.y0) / (2 * b.floor.hz); if (Math.abs(sl) > 0.25) top *= run ? 0.8 : 0.9; }
       // steer the velocity instead of replacing it: arcs at speed, snap when slow
@@ -18,7 +22,7 @@ export function createBody(space, pos) {
         const free = space.walk(b, s.vx * dt, s.vz * dt, { drop: s.careful || b.room != null ? 0.55 : 1.6 });
         if (!free && b.hitN) { const n = b.hitN, into = s.vx * n[0] + s.vz * n[1]; if (into < 0) { s.vx -= n[0] * into; s.vz -= n[1] * into; } if (run && sp > 3 && into < -2.2 && !b.air) s.tryVault(n[2], wx, wz); }
       } else { const g = space.under(b.x, b.z, b.y); if (!b.air) { b.g = g.y; b.room = g.room; b.floor = g.floor; } const p = space.push(b.x, b.z, b.r, b.y, b.y + b.h, 0.45); if (p[4]) { b.x = p[0]; b.z = p[1]; } }
-      const moved = Math.hypot(b.x - x0, b.z - z0); s.stuck = sp > 0.6 && moved < sp * dt * 0.25 ? s.stuck + dt : 0; if (s.stuck > 0.1) { s.vx = damp(s.vx, 0, 8, dt); s.vz = damp(s.vz, 0, 8, dt); }
+      const moved = Math.hypot(b.x - x0, b.z - z0); blockT = mag > 0.3 && !(slip > 0) && ((b.x - x0) * wx + (b.z - z0) * wz) / mag < 0.35 * dt ? blockT + dt : 0; s.stuck = sp > 0.6 && moved < sp * dt * 0.25 ? s.stuck + dt : 0; if (s.stuck > 0.1) { s.vx = damp(s.vx, 0, 8, dt); s.vz = damp(s.vz, 0, 8, dt); }
       // vertical: glued on stairs and slopes, real fall from ledges, small hops
       if (b.air) { s.vy -= 17 * dt; b.y += s.vy * dt; const g = space.under(b.x, b.z, b.y + 0.05); s.airT += dt; if (b.y <= g.y && s.vy <= 0) { b.y = g.y; b.air = false; b.g = g.y; b.room = g.room; b.floor = g.floor; s.landed = -s.vy; s.vis.v += s.vy * 0.5; s.vy = 0; } }
       else if (b.g < b.y - 0.5) { b.air = true; s.airT = 0; s.vy = 0; } else b.y = b.g;

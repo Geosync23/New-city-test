@@ -101,7 +101,7 @@ export function createPlaces(G) {
       at2(1.78, 1.02, 1.56 + Math.abs(Math.sin(t * 6.3)) * 0.004, bagM.position); bagM.rotation.set(Math.sin(t * 2.1) * 0.01, yaw + (sg > 0 ? -Math.PI / 2 : Math.PI / 2) , 0);
       // sun between the houses: soft bars of light that run through the carriage
       const L = G.keyLight; if (L) { at2(1.2 - ((t * 1.7) % 3), 0.55, 2.9, L.position); L.distance = 4; L.userData.want = 1.6 + 1.5 * Math.max(0, Math.sin(t * 5.2)) ** 2; }
-    }, 0.01, { max: T + 2, alive: () => ride === r }); me.off = off; G.cam.snap(); await Promise.race([sleep(T), new Promise(q => bus.once('rideEnd', q))]); off(); G.ride.intro = false; if (ride === r) { ride.win = true; G.cam.orbit.yaw = openSide * 0.55; G.cam.orbit.pitch = 0.2; G.cam.orbit.t = -1e4; } if (G.keyLight) G.keyLight.userData.want = 0;
+    }, 0.01, { max: T + 2, alive: () => ride === r }); me.off = off; G.cam.snap(); await Promise.race([sleep(T), new Promise(q => bus.once('rideEnd', q))]); off(); G.ride.intro = false; if (ride === r) { ride.win = true; G.cam.orbit.yaw = openSide * 0.55; G.cam.orbit.pitch = 0.32; G.cam.orbit.t = -1e4; } if (G.keyLight) G.keyLight.userData.want = 0;
   }
   let leftVeh = -1, leftAt = 0;
   G.ride = { cur: null, board, opening, view() { if (!ride) return; ride.win = !ride.win; G.cam.orbit.yaw = ride.win ? -1.15 : 0.7; G.cam.orbit.pitch = ride.win ? 0.24 : 0.28; G.cam.orbit.t = 0; G.cam.glide(0.8); }, async leave(force) { if (!ride) return; const o = ride.i * VS, a = sim().vehicles; if (!force && !(a[o + V_.flags] & VF.DOORS)) { ride.want = true; return; } // out at once: the feet do not wait for the simulation's answer
