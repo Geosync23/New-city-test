@@ -72,9 +72,10 @@ bool dlCut(vec3 wp, float flag){
     if(wp.y > uCutY.y && q < uCutY.z) return true;
     if(flag > 0.5 && wp.y > uCutY.x + uCutY.w && dot(wp.xz - uPivot.xz, uCamH) > 0.35 && q < uCutY.z) return true;
   }
-  if(uCone > 0.01 && flag > 0.5 && flag < 1.5){
-    vec3 ax = uPivot - cameraPosition; float L = length(ax); ax /= L; vec3 v = wp - cameraPosition; float a = dot(v, ax), r = length((v - ax*a)*vec3(1.0,1.2,1.0)), R = (0.9 + a*0.075)*uCone, e = 0.3 + 0.025*a;
-    float k = (1.0 - smoothstep(R - e, R, r))*(1.0 - smoothstep(L - 2.4, L - 1.5, a)); if(q < k*1.02) return true;
+  bool leaf = flag > 2.5; if(leaf && q < smoothstep(4.2, 2.2, length(wp - cameraPosition))*1.02) return true;
+  if((uCone > 0.01 && flag > 0.5 && flag < 1.5) || leaf){
+    vec3 ax = uPivot - cameraPosition; float L = length(ax); ax /= L; vec3 v = wp - cameraPosition; float a = dot(v, ax), r = length((v - ax*a)*vec3(1.0,1.2,1.0)), R = leaf ? 0.7 + a*0.07 : (0.9 + a*0.075)*uCone, e = 0.3 + 0.025*a;
+    float k = (1.0 - smoothstep(R - e, R, r))*(1.0 - smoothstep(L - (leaf ? 1.2 : 2.4), L - (leaf ? 0.5 : 1.5), a)); if(q < k*1.02) return true;
   }
   return false;
 }

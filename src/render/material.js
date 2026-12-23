@@ -43,7 +43,7 @@ const FRAG = /* glsl */`
     float s = 0.20+0.62*l2.b*(0.55+0.65*l2.a)+0.30*l1.b; col = base*(0.42+1.05*s); col = mix(col, col*vec3(1.22,1.10,0.60), smoothstep(0.5,0.8,l1.g)*0.55);
     bump = (l2.rg*2.0-1.0)*2.2; vec3 vd = normalize(dlW-cameraPosition); em = base*vec3(1.2,1.0,0.35)*pow(max(dot(vd,uSunDir),0.0),2.0)*0.35*(1.0-uNight);
     ao *= 0.55+0.75*s; ro = 0.8;
-  } else if(m==5){ ro = 0.42; me = 0.25; col *= 0.92+0.14*nS.g; }
+  } else if(m==5){ ro = 0.5; me = 0.25; col *= 0.92+0.14*nS.g; }
   else if(m==6){ float st = smoothstep(0.5,0.8, texture2D(uNoise, vec2(uv.x*0.3, uv.y*0.03)+vB).g); col = base*(0.84+0.24*nL.r)*(0.92+0.15*nS.b)*(1.0-0.24*st); }
   else if(m==8){ vec4 f = texture2D(uAgg, q*0.33); col = base*(0.80+0.36*nL.g)*(0.86+0.26*nS.a)*(0.93+0.14*f.b);
     float cr = 1.0-smoothstep(0.012,0.035, texture2D(uCrack, q*0.036).r); col *= 1.0-0.38*cr*smoothstep(0.4,0.7,nL.b);
@@ -118,7 +118,7 @@ export function makeTownMaterial({ inst = false, cut = true } = {}) {
         float k = 1.0/(1.0+length(fwidth(vUV))*7.0); normal = normalize(normal-(T*dlBump.x+B*dlBump.y)*k*0.7); }`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += dlEm;')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= dlAO*(1.0-0.75*dlInn); reflectedLight.indirectSpecular *= dlAO*dlAO;')
-      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb = dlFog(gl_FragColor.rgb, dlW);');
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb = dlFog(min(gl_FragColor.rgb, vec3(7.0)), dlW);');
   };
   mat.customProgramCacheKey = () => 'town' + inst + cut; return mat;
 }
