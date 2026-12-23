@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node serve.mjs",
+    "fingers": "node test/fingers.mjs",
     "minute": "node test/minute.mjs",
     "minute:all": "node test/minute.mjs slow fast busy double wait5 wait15 wait40 wait90 reload",
     "worker": "node tools/bundle.mjs",

@@ -18,6 +18,11 @@ export function createInput(target = window) {
   addEventListener('pointerup', e => end(e)); addEventListener('pointercancel', e => end(e, true));
   target.addEventListener('wheel', e => { if (ui(e)) return; e.preventDefault(); send('wheel', e.deltaY * (e.deltaMode ? 20 : 1)); }, { passive: false });
   addEventListener('contextmenu', e => { if (!ui(e)) e.preventDefault(); });
+  // Buttons answer the finger itself. Browsers send no click when another finger was or is on the glass (thumb on the stick, other hand on the button)
+  const press = new Map(); let sent = null; const btn = e => e.target?.closest?.('button');
+  addEventListener('pointerdown', e => { const b = e.pointerType !== 'mouse' && btn(e); if (b) press.set(e.pointerId, { b, x: e.clientX, y: e.clientY }); }, true); addEventListener('pointercancel', e => press.delete(e.pointerId), true);
+  addEventListener('pointerup', e => { const q = press.get(e.pointerId); if (!q) return; press.delete(e.pointerId); if (!q.b.isConnected || q.b.disabled || Math.hypot(e.clientX - q.x, e.clientY - q.y) > 24) return; sent = { t: performance.now(), x: e.clientX, y: e.clientY }; q.b.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, detail: 1 })); });
+  addEventListener('click', e => { if (e.isTrusted && sent && performance.now() - sent.t < 700 && Math.hypot(e.clientX - sent.x, e.clientY - sent.y) < 30) { sent = null; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   const typing = e => /INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '');
   addEventListener('keydown', e => { if (typing(e)) return; if (/^(Arrow|Space|Tab)/.test(e.code) && !ui(e)) e.preventDefault(); if (e.repeat) return; last = performance.now(); keys.add(e.code); send('key', e.code, true); });
   addEventListener('keyup', e => { keys.delete(e.code); send('key', e.code, false); });
