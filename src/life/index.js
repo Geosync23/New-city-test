@@ -39,6 +39,7 @@ export async function createLife(G) {
         if (glance < 0) { glance = 0.4; for (let k = 0; k < near.length; k += 2) { const p = near[k], c = Math.sin(p.t * 0.35 + p.i * 3); p.look = c > 0.2 && p.anim !== ANIM.sleep ? eye : null; p.mood = c > 0.75 ? 'happy' : 'neutral'; } }
       }
       const P = G.player?.pos; if (P) { eye.x = P.x; eye.y = P.y + 1.5; eye.z = P.z; }
+      { const h = G.clock.min / 60, dark = h < 5 || h > 21 ? 1 : h < 7 ? (7 - h) / 2 : h > 18 ? (h - 18) / 3 : 0, f = dark * (G.player?.room && !G.player.room.startsWith?.('roof') ? 0.10 : 0.20) + (life.glow || 0); crowd.fill.set(f * 1.05, f * 0.84, f * 0.62); }
       crowd.update(dt, G.camera);
     },
   };

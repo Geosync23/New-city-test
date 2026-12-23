@@ -16,7 +16,7 @@ export function createEngine(H, saved) {
   async function begin() { const s = step(); if (S.began[s.id]) return; S.began[s.id] = 1; save(); if (s.start) await tryRun(s.id + '.start', () => s.start(x)); }
   function goal() {
     if (job) { H.goal({ ...job, step: 'job' }); return; } const s = step(), e = early(s), p = s.progress?.(x), wait = s.day > x.day || late(s); const sub = sb(s);
-    H.goal(wait ? { step: s.id, text: s.lateText || 'Call it a night', sub: 'Bed is on the ninth floor', target: { spot: 'flat.bed', via: 1 }, icon: 'bed' } : e ? { step: s.id, text: s.waitText, sub: 'Look around, eat something, take a ride', target: null, until: s.from, icon: 'clock' } : { step: s.id, text: txt(s), sub, target: s.target(x), icon: s.icon, progress: p });
+    H.goal(wait ? { step: s.id, text: s.lateText || 'Call it a night', sub: 'Bed is on the eleventh floor', target: { spot: 'flat.bed', via: 1 }, icon: 'bed' } : e ? { step: s.id, text: s.waitText, sub: 'Look around, eat something, take a ride', target: null, until: s.from, icon: 'clock' } : { step: s.id, text: txt(s), sub, target: s.target(x), icon: s.icon, progress: p });
   }
   const api = {
     S, x, get step() { return step(); }, get talking() { return talking; }, get running() { return running; },

@@ -32,11 +32,11 @@ let GEO = null; const geos = () => GEO ||= [0, 1, 2].map(q => { const g = buildP
 
 export function createCrowd(scene, { max = 480, patch = null, shadows = true } = {}) {
   const bones = new Float32Array(BW * max * 4), looks = new Float32Array(LW * max * 4), mk = (d, w) => { const t = new THREE.DataTexture(d, w, max, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
-  const tB = mk(bones, BW), tL = mk(looks, LW), uni = { uBones: { value: tB }, uLooks: { value: tL } };
+  const tB = mk(bones, BW), tL = mk(looks, LW), uni = { uBones: { value: tB }, uLooks: { value: tL } }, fill = { value: new THREE.Vector3() };
   const pal = CONST_COLORS.map(h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }).join(',');
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, side: THREE.DoubleSide }); mat.name = 'people';
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, uni);
+    Object.assign(s.uniforms, uni, { uFill: fill });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DECL}
 varying vec3 vPCol; varying vec3 vPRest; varying vec2 vPUv; flat varying vec4 vPK; flat varying vec3 vPAcc, vPHair, vPEye, vPLip; flat varying vec4 vPF1, vPF2;\nconst vec3 ppPal[16] = vec3[16](${pal});`)
       .replace('#include <beginnormal_vertex>', `${SKIN}
@@ -45,6 +45,7 @@ vPRest = position; vec4 ppE = ppL(14); vPK = vec4(float(ppS), ppE.w, ppX.y, ppX.
       .replace('#include <begin_vertex>', 'vec3 transformed = ppOff ? vec3(0.0,-1e4,0.0) : (ppA*vec4(ppPos,1.0)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vPCol; varying vec3 vPRest; varying vec2 vPUv; flat varying vec4 vPK; flat varying vec3 vPAcc, vPHair, vPEye, vPLip; flat varying vec4 vPF1, vPF2;
+uniform vec3 uFill;
 float ppAA(float d){ float w = max(fwidth(d), 1e-4); return smoothstep(w, -w, d); }
 float ppCap(vec2 p, vec2 a, vec2 b, float r){ vec2 q=p-a, d=b-a; return length(q-d*clamp(dot(q,d)/dot(d,d),0.,1.))-r; }
 vec3 ppFace(vec3 c){   // painted features, in centimetres on the front of the head
@@ -75,9 +76,9 @@ if(ppt>0 && (pps==2 || pps==3 || pps==4) && vPK.z > -1.0){ vec3 r = vPRest*100.0
 if(pps==1) ppc *= 0.92 + 0.16*sin(vPRest.x*420.0)*sin(vPRest.z*380.0+vPRest.y*60.0)*(1.0-smoothstep(0.002,0.008,fwidth(vPRest.x)+fwidth(vPRest.z)));
 diffuseColor.rgb = ppc;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;')
-      .replace('#include <opaque_fragment>', `{ float rim = pow(1.0-clamp(dot(normal, normalize(vViewPosition)),0.0,1.0), 3.0); outgoingLight += outgoingLight*rim*0.55; }\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `{ float rim = pow(1.0-clamp(dot(normal, normalize(vViewPosition)),0.0,1.0), 3.0); outgoingLight += outgoingLight*rim*0.55 + diffuseColor.rgb*uFill*(0.62+0.5*normal.y+0.35*rim); }\n#include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'people3'; patch?.(mat);
+  mat.customProgramCacheKey = () => 'people4'; patch?.(mat);
   const dep = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); dep.onBeforeCompile = s => { Object.assign(s.uniforms, uni); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DECL}`).replace('#include <begin_vertex>', `${SKIN}\nvec3 transformed = ppOff ? vec3(0.0,-1e4,0.0) : (ppA*vec4(ppPos,1.0)).xyz;`); }; dep.customProgramCacheKey = () => 'peopleD';
   const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide, shadowSide: THREE.BackSide });   // shadow casters use the light body
   const group = new THREE.Group(); group.name = 'people'; scene.add(group);
@@ -151,6 +152,6 @@ diffuseColor.rgb = ppc;`)
   const frustumNear = (p, r) => { sph.radius = r; const k = frustum.intersectsSphere(sph); sph.radius = 1.4; return k; };
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   function pick(ray, maxD = 80) { let best = -1, bd = maxD; for (const p of P) { if (!p?.on || p.lastDraw < frame - 1) continue; tmp.set(p.x, p.y + 0.9, p.z); const t = tmp2.copy(tmp).sub(ray.origin).dot(ray.direction); if (t < 0 || t > bd) continue; tmp2.copy(ray.direction).multiplyScalar(t).add(ray.origin).sub(tmp); if (Math.hypot(tmp2.x, tmp2.z) < 0.42 + t * 0.006 && Math.abs(tmp2.y) < 1.05) { best = p.i; bd = t; } } return best; }
-  return { group, material: mat, person, setLook, set, hide, play, update, pick, counts, setDetail: d => { detail = d; }, list: P, dispose() { group.removeFromParent(); tB.dispose(); tL.dispose(); mat.dispose(); } };
+  return { group, material: mat, fill: fill.value, person, setLook, set, hide, play, update, pick, counts, setDetail: d => { detail = d; }, list: P, dispose() { group.removeFromParent(); tB.dispose(); tL.dispose(); mat.dispose(); } };
 }
 void ss; void PROP;
