@@ -7,10 +7,11 @@ import { steps, railing } from './ground.js';
 import { rng } from './textures.js';
 const FL = { marble: [0xdccfb8, 23], parquet: [0xb98750, 21], wood: [0xa87848, 21], boards: [0x7a5a40, 21], checker: [0x8a4a3c, 22], tile: [0xdde4da, 26], carpet: [0x8c2f36, 24], concrete: [0xb0a89a, 20], rubber: [0x4a5054, 24], deck: [0xa87c50, 17] };
 const WL = { cream: [0xe8dabb, 25], green: [0x5f7f66, 25], blue: [0x86a3b5, 25], rose: [0xdcab9f, 25], crimson: [0x9a3038, 25], teal: [0x4a8a84, 25], mint: [0xc4dccc, 26], grey: [0xc2bbae, 20], brick: [0xa4553d, 1], black: [0x2c2628, 0] };
+const SHARED = new Set(['theatre_seat', 'chair', 'trolley_row', 'cage', 'rack', 'mannequin', 'armchair', 'plant', 'vanity', 'cafe_table']);
 const TALL = new Set(['column', 'mirror', 'clock', 'board', 'back_bar', 'key_rack', 'curtain', 'mailboxes', 'fly_rail', 'wing_flat', 'station_clock']);
 export function createInteriors({ MAP, mega }) {
   for (const h of MAP.buildings) { if (!h.enter) continue; const by = new Map(), get = id => by.get(id) || by.set(id, new Builder()).get(id), put = (b, room) => { const q = D.rooms.find(r => r.id === room); mega.add(b, h.open ? { cast: 2, far: 120, scaled: 1 } : { inner: h.id, room: q || null, cast: 2, far: 1e9 }); };
-    const r = rng(h.index + 5); rooms(get, h, MAP); for (const i of D.items) if (i.b === h.id) item(get(i.room), r, i, h); for (const [id, b] of by) if (b.tris) put(b, id); }
+    const r = rng(h.index + 5); rooms(get, h, MAP); for (const i of D.items) if (i.b === h.id) { if (SHARED.has(i.kind) && !i.line) { const b = new Builder(); b.bld = [0, TALL.has(i.kind) ? 1 : 0, 0, 7]; FURN[i.kind](b, rng(5), i); mega.place(b, i.x, i.y, i.z, i.yaw, { inner: h.id, room: D.rooms.find(q => q.id === i.room) || null, cast: 2, far: 1e9 }); } else item(get(i.room), r, i, h); } for (const [id, b] of by) if (b.tris) put(b, id); }
   // rooms without any opening to the street: nothing outside needs drawing from there
   const closed = new Set(); for (const q of D.rooms) { if (q.open) continue; const near = (x, z, y) => x > q.x0 - 0.7 && x < q.x1 + 0.7 && z > q.z0 - 0.7 && z < q.z1 + 0.7 && y < q.y1 + 0.5 && y > q.y0 - 1.5; let o = false; for (const w of D.walls) if (w.b === q.b && w.ext) { const L = Math.hypot(w.x1 - w.x0, w.z1 - w.z0); for (const e of w.open) for (const s of [-0.4, 0, 0.4]) { const d = (e.d + s * e.w) / L; if (near(w.x0 + (w.x1 - w.x0) * d, w.z0 + (w.z1 - w.z0) * d, w.y0 + e.sill + 0.3)) o = true; } } if (!o) closed.add(q.id); }
   return { closed };

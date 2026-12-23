@@ -1,6 +1,7 @@
 // One material for the whole town: a code per vertex selects a procedural surface.
 import * as THREE from 'three';
 import { U, UTIL, SKY, FOG, FAR, LAMP, CUT, shared, sunHook, pick } from './glsl.js';
+import { MEGAV } from './mega.js';
 
 const FRAG = /* glsl */`
 {
@@ -85,7 +86,7 @@ const FRAG = /* glsl */`
     col *= 1.0-0.42*max(dlLine(q.x,1.15,0.02),dlLine(q.y,1.15,0.02)); col *= 1.0-0.30*sub*max(dlLine(q.x+0.575,1.15,0.012),dlLine(q.y+0.575,1.15,0.012));
     float ck = 1.0-smoothstep(0.010,0.030, texture2D(uCrack, q*0.11).r); col *= 1.0-0.40*ck*step(0.86,dlHash2(t+31.0)); col = mix(col, col*vec3(0.66,0.63,0.62), smoothstep(0.62,0.80,texture2D(uNoise,q*0.11+0.37).b)*0.55);
     vec2 gq = floor(q*2.3); float gm = dlHash2(gq+5.0); col *= 1.0-0.35*step(0.94,gm)*smoothstep(0.09,0.06,length(fract(q*2.3)-0.3-0.4*dlHash(gm*91.0)))*smoothstep(14.0,6.0,dist); ro = 0.84; }
-  else if(m==10){ float s = texture2D(uNoise,q*0.9).b, s2 = texture2D(uNoise,q*0.13).g; col = base*(0.62+0.75*s)*(0.72+0.42*nL.r+0.16*s2); col = mix(col, col*vec3(1.35,1.12,0.6), smoothstep(0.5,0.8,nL.g)*0.55); bump=(nS.gb-0.5)*1.2;
+  else if(m==10){ float s = texture2D(uNoise,q*0.9).b, s2 = texture2D(uNoise,q*0.13).g; col = base*(0.62+0.75*s)*(0.72+0.42*nL.r+0.16*s2); col = mix(col, col*vec3(1.22,1.04,0.62), smoothstep(0.5,0.8,nL.g)*0.45); col = mix(col, col*vec3(0.70,0.92,0.72), smoothstep(0.52,0.72,texture2D(uNoise,q*0.021+0.7).b)*0.5); bump=(nS.gb-0.5)*1.2;
     float fl = step(0.80, dlHash2(floor(q*3.0)))*smoothstep(0.55,0.75,s2)*step(length(fract(q*3.0)-0.5),0.20)*smoothstep(34.0,16.0,dist); col = mix(col, mix(vec3(0.75,0.52,0.10),vec3(0.75,0.70,0.62),step(0.5,dlHash2(floor(q*3.0)+7.0))), fl); }
   else if(m==11){ vec4 a2 = texture2D(uAgg, uv*0.6); float p = smoothstep(0.40,0.60,nL.r); col = base*mix(0.62*(0.9+0.2*nS.g), 0.82+0.45*a2.b*a2.a, p); col *= 1.0-0.3*(1.0-p)*dlLine(uv.x,1.4,0.015); }
   else if(m==12){ float s = smoothstep(-0.03,0.03, abs(fract(uv.x/0.8)-0.5)-0.25); col = mix(base, vec3(0.80,0.75,0.66), s); ro = 0.75; }
@@ -135,21 +136,28 @@ vec3 dlQ(vec4 q, vec3 v){ return v + 2.0*cross(q.xyz, cross(q.xyz, v) + q.w*v); 
 #endif
 vec3 dlP, dlN;
 void dlCity(){
-  dlP = position; dlN = aN.xyz; float code = floor(aN.w*127.0+0.5); vCol = aCol; vFlag = aB.y; vId = aB.x; vB = aB.w; vT = aB.z;
+  float code = floor(aN.w*127.0+0.5); vCol = aCol;
+#ifdef PACKED
+  vec4 mt = mgT(); vec3 pos0 = mgP(); dlP = mgR(pos0, mt.w) + mt.xyz; dlN = mgR(aN.xyz, mt.w); vFlag = mod(aB.y,16.0); vUV = aUV*(aB.y > 15.5 ? 0.01 : 0.001);
+#else
+  vec3 pos0 = position; dlP = pos0; dlN = aN.xyz; vFlag = aB.y; vUV = aUV;
+#endif
+   vId = aB.x; vB = aB.w; vT = aB.z;
 #ifdef INST
   dlP = dlQ(iRot, dlP*iPos.w) + iPos.xyz; dlN = dlQ(iRot, dlN); if(aB.z > 0.5) vCol.rgb *= iCol.rgb; vB += floor(iCol.a*255.0);
 #endif
-  if(code == 4.0){ float hh = max(position.y-1.2,0.0)*0.018; dlP.xz += min(hh,0.09)*(0.6+2.6*uWx.z)*vec2(sin(uTime*1.3+dlP.x*0.4+dlP.z*0.3), cos(uTime*1.1+dlP.z*0.5)); }
-  if(code == 12.0 && aCol.a < 0.5){ float k = aUV.y; dlP.z += sin(uTime*4.2 - k*3.2 + dlP.x)*0.16*k*(0.6+2.0*uWx.z); dlP.y += sin(uTime*3.0-k*2.0)*0.05*k; }
-  if(code == 12.0) vCol.a = 1.0; vUV = aUV; vCode = code; dlW = (modelMatrix*vec4(dlP,1.0)).xyz; dlNW = normalize((modelMatrix*vec4(dlN,0.0)).xyz);
+  if(code == 4.0){ float hh = max(pos0.y-1.2,0.0)*0.018; dlP.xz += min(hh,0.09)*(0.6+2.6*uWx.z)*vec2(sin(uTime*1.3+dlP.x*0.4+dlP.z*0.3), cos(uTime*1.1+dlP.z*0.5)); }
+  if(code == 12.0 && aCol.a < 0.5){ float k = vUV.y; dlP.z += sin(uTime*4.2 - k*3.2 + dlP.x)*0.16*k*(0.6+2.0*uWx.z); dlP.y += sin(uTime*3.0-k*2.0)*0.05*k; }
+  if(code == 12.0) vCol.a = 1.0; vCode = code; dlW = (modelMatrix*vec4(dlP,1.0)).xyz; dlNW = normalize((modelMatrix*vec4(dlN,0.0)).xyz);
 }
 `;
-export function makeTownMaterial({ inst = false, cut = true, front = false, mega = false } = {}) {
+export function makeTownMaterial({ inst = false, cut = true, front = false, mega = false, table = null } = {}) {
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: front ? THREE.FrontSide : THREE.DoubleSide }); mat.userData.town = true; if (cut) mat.defines = { ...mat.defines, CUTS: 1 }; mat.shadowSide = THREE.DoubleSide;
-  if (inst) mat.defines = { ...mat.defines, INST: 1 };
+  if (inst) mat.defines = { ...mat.defines, INST: 1 }; if (table) mat.defines = { ...mat.defines, PACKED: 1 };
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, shared(), pick('uAgg', 'uCrack', 'uLit', 'uBld', 'uBelt'));
-    s.vertexShader = (mega ? '#undef USE_BATCHING\n#undef USE_BATCHING_COLOR\n' : '') + s.vertexShader.replace('#include <common>', `#include <common>\n${VPARS}`).replace('#include <beginnormal_vertex>', 'dlCity(); vec3 objectNormal = dlN;').replace('#include <begin_vertex>', 'vec3 transformed = dlP;');
+    if (table) Object.assign(s.uniforms, table);
+    s.vertexShader = (mega ? '#undef USE_BATCHING\n#undef USE_BATCHING_COLOR\n' : '') + s.vertexShader.replace('#include <common>', `#include <common>\n${table ? MEGAV : ''}${VPARS}`).replace('#include <beginnormal_vertex>', 'dlCity(); vec3 objectNormal = dlN;').replace('#include <begin_vertex>', 'vec3 transformed = dlP;');
     s.fragmentShader = sunHook(s.fragmentShader).replace('dlFar(dlW, dlNW);', 'dlFar(dlW, dlNW)*(1.0-0.6*dlInn);')
       .replace('#include <common>', `#include <common>
       uniform sampler2D uNoise, uAgg, uCrack, uBld; uniform float uTime, uNight, uLit, uBelt;

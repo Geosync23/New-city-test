@@ -120,7 +120,9 @@ export function building(b, r, o) {
   for (const [k, x, z, a, fw] of faces) {
     b.push(x, 0, z, a); const x0 = -fw / 2, x1 = fw / 2, front = k === 'f' || (o.corner && k === o.corner);
     if (!sides.includes(k)) { b.col(fo.wall, fo.code).quad([x0, 0, 0], [x1, 0, 0], [x1, H, 0], [x0, H, 0]); }
-    else {
+    else if (o.flat && o.flat.sides.includes(k)) { // seen only from roofs: windows are drawn by the shader
+      const n = Math.max(1, Math.round(fw / o.flat.bay)); b.col(o.flat.wall, C.FAR); b.bld[2] = o.flat.sty; b.quad([x0, 0, 0], [x1, 0, 0], [x1, gh, 0], [x0, gh, 0], [0, 0.001, n, 0.999]); b.quad([x0, gh, 0], [x1, gh, 0], [x1, H, 0], [x0, H, 0], [0, 0.001, n, floors - 1.001]); b.bld[2] = 0; if (st !== 'modern') cornice(b, x0, x1, H + 0.5, trim, 0.8, false);
+    } else {
       if (front && o.shop) { shopfront(b, r, x0, x1, gh, { ...fo, trade: o.trade, name: o.name, letters: o.letters }); }
       else { facade(b, r, x0, x1, 0, 1, gh, { ...fo, balcony: 0, band: 0, wh: 2.0, sill: 1.0 });
         if (front) { b.col(trim, C.STONE).box(0, 0, 0.35, 2.0, 0.45, 0.7); b.box(0, 0, 0.55, 2.4, 0.22, 1.1); b.box(-0.85, 0.45, 0.12, 0.3, 2.5, 0.24); b.box(0.85, 0.45, 0.12, 0.3, 2.5, 0.24); b.box(0, 2.95, 0.2, 2.3, 0.3, 0.4, 'xXzZYy'); b.col(pickOne(r, [0x7a2e24, 0x274d4a, 0x3b3f4a]), C.WOOD).box(0, 0.45, 0.06, 1.4, 2.5, 0.12, 'ZxXY'); } }

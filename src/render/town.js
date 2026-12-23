@@ -23,9 +23,12 @@ function base(b, h, colr = 0x9c9079) { // plinth down into the slope
   b.col(0x3a2f28, C.MATTE).quad([-w, lo * 0.5 - 0.12, 0], [w, lo * 0.5 - 0.12, 0], [w, lo * 0.5 - 0.12, -d], [-w, lo * 0.5 - 0.12, -d]);
   if (lo > -0.05) return; b.col(colr, C.ASHLAR).box(0, lo - 0.5, -d / 2, h.w + 0.06, -lo + 0.52, d + 0.06, 'xXzZ');
 }
+/** backs of houses round a yard nobody can enter */
+const yardless = h => { const k = h.block && MAP.blocks.find(q => q.id === h.block); return !!k && !k.park && k.r < 4 && k.id !== 'r2c2' && k.id !== 'r3c4' && !MAP.courts.some(c => c.block === k.id); };
+const farStyle = h => { const o = styleOf(h), r = o.r, st = o.style, brick = st === 'brick'; pickOne(r, TRIMS); if (brick) r(); const frame = brick ? Math.floor(r() * 3) : 0, shut = st === 'plaster' && r() < 0.6 ? 1 + Math.floor(r() * 3) : 0; return { bay: st === 'modern' ? 3.4 : st === 'loft' ? 3.9 : 2.7, sty: ({ brick: 0, plaster: 1, loft: 2, modern: 3 })[st] | shut << 2 | frame << 4 }; };
 export function house(b, h) {
   const o = styleOf(h), r = o.r; b.bld = [h.index + 1, 1, 0, (h.index * 37) % 997]; b.push(h.ox, h.y, h.oz, ROT[h.face]); base(b, h);
-  A.building(b, r, { w: h.w, d: h.d, floors: h.floors, fh: h.floorH, gh: h.groundH, style: o.style, shop: h.shop || h.kind === 'office', trade: h.shopName, name: h.shopName || (h.kind === 'office' ? OFFICE[h.index % OFFICE.length] : null), letters, wall: o.wall, sides: sides(h), mansard: o.mansard, tank: o.tank, garden: o.garden, escape: o.escape ? 'b' : 0 });
+  A.building(b, r, { w: h.w, d: h.d, floors: h.floors, fh: h.floorH, gh: h.groundH, style: o.style, shop: h.shop || h.kind === 'office', trade: h.shopName, name: h.shopName || (h.kind === 'office' ? OFFICE[h.index % OFFICE.length] : null), letters, wall: o.wall, sides: sides(h), mansard: o.mansard, tank: o.tank, garden: o.garden, escape: o.escape ? 'b' : 0, flat: yardless(h) ? { sides: 'b', wall: o.wall, ...farStyle(h) } : null });
   if (h.shop) sign(b, h, r); b.pop();
 }
 const OFFICE = ['Alder & Finch', 'Union Mutual', 'Harbour Press', 'Atlas Maps', 'Brandt Studios', 'Northlight', 'Daily Lantern', 'Orchard Bank', 'Meridian Trust', 'Radio Ridge'];

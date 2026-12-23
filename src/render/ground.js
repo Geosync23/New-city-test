@@ -4,7 +4,7 @@ import { MAP } from '../shared/map.js';
 import * as T from '../shared/map/terrain.js';
 Object.assign(C, { BOARDS: 21, CHECKER: 22, MARBLE: 23, CARPET: 24, PAPER: 25, TILES: 26, DRAPE: 27, MIRROR: 28, SCREEN: 29, ROCK: 30, ASHLAR: 31 });
 const { X, Z, HALF, ROAD, KERB, SERP, H, CANAL } = T;
-export const COL = { road: 0x68625c, pave: 0xc9bca6, kerb: 0xb3a895, grass: 0x74873f, path: 0xcdb894, court: 0xa6977f, yard: 0x8f8a82, wall: 0xa5927a, quay: 0x9d9382, iron: 0x2b3336, yellow: 0xe0b552, white: 0xe9e2d2 };
+export const COL = { road: 0x787067, pave: 0xc9bca6, kerb: 0xb3a895, grass: 0x6c8240, path: 0xcdb894, court: 0xa6977f, yard: 0x8f8a82, wall: 0xa5927a, quay: 0x9d9382, iron: 0x2b3336, yellow: 0xe0b552, white: 0xe9e2d2 };
 
 /** ground quad with a height function, split along both axes */
 export function drape(b, x0, z0, x1, z1, h, sx = 2, sz = sx, lift = 0, ao) {
@@ -126,6 +126,6 @@ export function paths(b, cut = () => {}) {
     for (let i = 0; i < n; i++) { const a = [x0 + ux * L * i / n, z0 + uz * L * i / n], c = [x0 + ux * L * (i + 1) / n, z0 + uz * L * (i + 1) / n], m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]; if (T.surfaceAt(...m) !== 'grass') continue; const ya = g(...a), yc = g(...c), steep = Math.abs(yc - ya) / (L / n) > 0.24;
       const q = (pt, s) => [pt[0] - uz * w * s, 0, pt[1] + ux * w * s];
       if (steep) { const up = yc > ya, y = Math.max(ya, yc) + 0.03, A = q(a, 1), B = q(c, 1), Cc = q(c, -1), Dd = q(a, -1); for (const v of [A, B, Cc, Dd]) v[1] = y; b.col(0xc3b295, C.STONE).quad(A, B, Cc, Dd); const e = up ? a : c, E = q(e, 1), F = q(e, -1), lo = Math.min(ya, yc) - 0.05; b.ao = 0.6; if (up) b.quad([F[0], lo, F[2]], [E[0], lo, E[2]], [E[0], y, E[2]], [F[0], y, F[2]]); else b.quad([E[0], lo, E[2]], [F[0], lo, F[2]], [F[0], y, F[2]], [E[0], y, E[2]]); for (const s of [-1, 1]) { const S = q(a, s), R = q(c, s), v = [[S[0], lo - 0.2, S[2]], [R[0], lo - 0.2, R[2]], [R[0], y, R[2]], [S[0], y, S[2]]]; b.quad(...(s > 0 ? v.reverse() : v)); } b.ao = 1; }
-      else { const P = [q(a, 1), q(c, 1), q(c, -1), q(a, -1)]; for (const v of P) v[1] = g(v[0], v[2]) + 0.06; b.col(COL.path, C.PAVER).quad(...P); } }
+      else { const P = [q(a, 1), q(c, 1), q(c, -1), q(a, -1)]; const gm = g(...m); for (const v of P) { const y = g(v[0], v[2]); v[1] = (T.surfaceAt(v[0], v[2]) === 'grass' ? y : Math.max(gm - 0.3, Math.min(y, gm + 0.04))) + 0.05; } b.col(COL.path, C.PAVER).quad(...P); b.col(0xb8a684, C.STONE); const D = P.map(v => [v[0], v[1] - 0.14, v[2]]); b.quad(D[0], P[0], P[1], D[1]); b.quad(D[1], P[1], P[0], D[0]); b.quad(D[2], P[2], P[3], D[3]); b.quad(D[3], P[3], P[2], D[2]); } }
   }
 }

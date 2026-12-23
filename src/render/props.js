@@ -68,7 +68,7 @@ const tinted = (b, tint) => { const c = b.col; b.col = function (h, code, v) { r
 const BIG = /fountain|bandstand|pavilion|boat|market|shelter|lamp|allot|newss|poster|phonebox|playg|pergola|signal|shed|skip/;
 export function createProps({ G, scene, MAP, mega }) {
   const all = MAP.props.map(p => ({ ...p })); for (const j of MAP.junctions) if (j.lights) for (const [sx, sz, a] of [[-1, 1, 0], [1, -1, PI], [1, 1, PI / 2], [-1, -1, -PI / 2]]) all.push({ kind: 'signal', x: j.x + sx * 5.95, y: j.y + 0.14, z: j.z + sz * 5.95, yaw: a, junction: j.id });
-  for (const p of all) { const k = p.kind === 'lamp' && p.old ? 'oldlamp' : p.kind; if (!MODELS[k]) continue; const b = tinted(new Builder(), TINT[(p.n || 0) % 6]); b.bld = [0, 3, 0, Math.abs(Math.round(p.x * 7 + p.z)) % 251]; b.push(p.x, p.y, p.z, p.yaw || 0); MODELS[k](b, rng(7), p); b.pop(); mega.add(b, { cast: 2, far: BIG.test(k) ? 120 : 46, scaled: 1 }); }
+  for (const p of all) { const k = p.kind === 'lamp' && p.old ? 'oldlamp' : p.kind; if (!MODELS[k]) continue; const b = tinted(new Builder(), TINT[(p.n || 0) % 6]); b.bld = [0, 3, 0, 7]; MODELS[k](b, rng(7), p); mega.place(b, p.x, p.y, p.z, p.yaw || 0, { cast: 2, far: BIG.test(k) ? 120 : 46, scaled: 1 }); }
   // traffic lights: state per junction, 0 red 1 amber 2 green, for the north-south and the east-west streets
   const lb = new Builder(); lb.bld = [0, 0, 1, 0]; lb.col(0xffffff, C.SCREEN).box(0, 0, -0.14, 0.17, 0.17, 0.02, 'zxXyY'); const bulbs = new Batch(scene, lb.geometry(), 128, { shadow: false }), sig = new Map(), signals = all.filter(p => p.kind === 'signal');
   const api = { signals: { set(id, ns, ew) { const s = sig.get(id); if (s) { s[0] = ns; s[1] = ew; } else sig.set(id, [ns, ew]); } } };

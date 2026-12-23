@@ -45,7 +45,7 @@ export function createPost(renderer) {
       c += texture2D(tB,vUv).rgb*uBloom;
       c = film(c);
       // grade: cool lifted shadows, warm highlights, touch of extra chroma in the mids
-      float l = dot(c,vec3(0.2126,0.7152,0.0722)); c = mix(vec3(l), c, 1.10); { vec3 g2 = sqrt(max(c,0.0)); g2 = mix(g2, g2*g2*(3.0-2.0*g2), 0.22); c = g2*g2; } c += (vec3(0.006,0.013,0.030)*(1.0-l)*(1.0-l)); c *= mix(vec3(0.985,1.0,1.02), vec3(1.012,1.0,0.985), smoothstep(0.15,0.85,l));
+      float l = dot(c,vec3(0.2126,0.7152,0.0722)); c = mix(vec3(l), c, 1.10); { vec3 g2 = sqrt(max(c,0.0)); g2 = mix(g2, g2*g2*(3.0-2.0*g2), 0.20*smoothstep(0.30,0.62,g2));  c = g2*g2; } c += (vec3(0.012,0.012,0.018)*(1.0-l)*(1.0-l)); c *= mix(vec3(0.985,1.0,1.02), vec3(1.012,1.0,0.985), smoothstep(0.15,0.85,l));
       vec2 v = vUv-0.5; c *= 1.0-dot(v,v)*0.40;
       c = clamp(c,0.0,1.0); c = mix(c*12.92, 1.055*pow(c,vec3(1.0/2.4))-0.055, step(0.0031308,c));
       float n = fract(sin(dot(gl_FragCoord.xy+fract(uTime)*61.7,vec2(12.9898,78.233)))*43758.5453); c += (n-0.5)*0.012; gl_FragColor = vec4(c,1.0); }`,

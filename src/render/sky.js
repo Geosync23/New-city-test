@@ -34,7 +34,7 @@ export function createSky(renderer, scene) {
   function hour(h, moveSun = true) {
     h = ((h % 24) + 24) % 24; let i = 0; while (i < K.length - 1 && K[i + 1][0] <= h) i++; const a = K[i], b = K[(i + 1) % K.length], w = (b[0] - a[0] + 24) % 24 || 24, t = Math.min(1, (h - a[0]) / w);
     set(U.uHor, a[1], b[1], t); set(U.uHorS, a[2], b[2], t); set(U.uMid, a[3], b[3], t); set(U.uMidS, a[4], b[4], t); set(U.uZen, a[5], b[5], t); set(U.uGlow, a[6], b[6], t);
-    const mix = (k, m) => [0, 1, 2].map(j => lerp(a[k][j], b[k][j], t) * m); sun.color.setRGB(...mix(7, 1), L); hemi.color.setRGB(...mix(8, 1.72), L); hemi.groundColor.setRGB(...mix(9, 1.72), L);
+    const mix = (k, m) => [0, 1, 2].map(j => lerp(a[k][j], b[k][j], t) * m); const dayK = 1 - lerp(a[12], b[12], t); sun.color.setRGB(...mix(7, 1 - 0.06 * dayK), L); { const m = 1.72 + 1.0 * dayK, h8 = mix(8, m), g = (h8[0] + h8[1] + h8[2]) / 3; hemi.color.setRGB(...h8.map((v, i) => lerp(v, g * [1.05, 0.99, 0.96][i], 0.6 * dayK)), L); hemi.groundColor.setRGB(...mix(9, 1.72 + 1.3 * dayK), L); }
     set(U.uFogCol, a[10], b[10], t); set(U.uFogSun, a[11], b[11], t); const n = lerp(a[12], b[12], t); U.uNight.value = n; U.uLit.value = lerp(a[13], b[13], t); U.uStars.value = Math.max(0, n * 1.4 - 0.4);
     const cl = Math.max(0.08, 1 - n), s = U.uHorS.value, o = U.uHor.value; U.uCloud.value.setRGB(s.r * 0.5 + 0.62 * cl, s.g * 0.5 + 0.52 * cl, s.b * 0.5 + 0.48 * cl, L); U.uCloudD.value.setRGB(o.r * 0.6 + 0.08 * cl, o.g * 0.62 + 0.10 * cl, o.b * 0.66 + 0.2 * cl, L);
     U.uLampK.value = Math.max(0, Math.min(1, (n - 0.15) / 0.5)) * 2.3; U.uInK.value = lerp(0.95, 0.78, n);

@@ -166,6 +166,7 @@ Market stalls, ice cream cart, newsstand: `ask('vendor',{x,z})` -> `{id,name,war
 - Traffic lights read `G.sim.lamps` by themselves; the belt runs while the hall works; the harbour gate opens for lorries by itself
 - Weather: reads `G.sim.weather` (rain, wet, wind, cloud, fog 0..1) by itself, eased; `W.rain`, `W.weather` are what is shown; tests set `W.testWeather`
 - Shows: the six fly lines carry the cloths of `G.sim.theatre.show` (`src/render/scenes.js`, stage.js for lamplighter)
+- Memory: `node test/world/memory.mjs [q] [detail]` walks through every interior and reports JS heap and graphics memory (fails above 90 MB of buffers on tiers 0 and 1). Fixed geometry is packed (24 bytes a vertex); models that stand in several places go through `mega.place(builder, x, y, z, yaw, options)` built around their own origin and are stored once
 - `node test/world/hitch.mjs [q]`: cost of every frame on two drives and a walk, fails above 1.35 x the half second around it
 - `W.lit(buildingId, 0..1)` share of lit windows (default follows the hour)
 - `W.pick(ray)` -> `{x,y,z}` floor/ground hit, respects the cutaway; `W.block(from,to)` -> fraction 0..1 free for the third-person camera
