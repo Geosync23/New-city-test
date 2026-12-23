@@ -1,0 +1,9 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>body{margin:0;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style>
+<script type="importmap">{"imports":{"three":"../../vendor/three.module.js"}}</script></head><body><canvas id="view"></canvas><script type="module">
+import * as THREE from 'three'; import { createWorld } from '../../src/render/index.js'; import { MAP } from '../../src/shared/map.js';
+const t0 = performance.now(), canvas = document.getElementById('view'), renderer = new THREE.WebGLRenderer({ canvas, antialias: false }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.12, 1400);
+const G = window.G = { THREE, scene, camera, renderer, canvas, clock: { min: 600 }, quality: +new URLSearchParams(location.search).get('q'), cam: { focus: new THREE.Vector3(), inside: null, mode: 'third' }, player: {}, map: MAP };
+const W = G.world = await createWorld(G); W.resize(innerWidth, innerHeight, 1); window.loadMs = Math.round(performance.now() - t0);
+window.shot = async v => { const p = v.split(','), n = p.slice(0, 8).map(Number); G.clock.min = (n[6] || 10) * 60; camera.fov = n[7] || 50; camera.position.set(n[0], n[1], n[2]); camera.lookAt(n[3], n[4], n[5]); camera.updateProjectionMatrix(); G.cam.focus.set(n[3], n[4], n[5]); G.cam.inside = p[8] || null; G.cam.mode = p[9] || 'third'; window.demo?.(p[10]); W.update(5); W.update(0.5); W.update(0.5); const t = performance.now(); W.render(); renderer.getContext().finish(); return JSON.stringify({ ...W.stats, ms: Math.round(performance.now() - t) }); };
+window.ready = true;
+</script></body></html>

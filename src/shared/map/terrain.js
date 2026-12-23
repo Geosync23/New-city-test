@@ -113,7 +113,7 @@ export function armKind(i, j, dir) { // n e s w of junction (i,j)
   if (dir === 'n') return j > 0 ? nsKind(i, j - 1) : null;
   if (dir === 's') return j < 5 ? nsKind(i, j) : null;
   if (dir === 'w') return i > 0 ? 'road' : null;
-  return i < 5 ? 'road' : null;
+  return i < 5 || j === 4 ? 'road' : null;
 }
 export const drivable = k => !!k && k !== 'steps';
 function onMissingArm(l, x, z) {
