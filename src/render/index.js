@@ -82,7 +82,7 @@ export async function createWorld(G) {
       if (inRoom) { const R = inRoom, w = R.x1 - R.x0, d = R.z1 - R.z0, H = R.y1 - R.y0; U.uRmB.value.set(R.x1, R.y1, R.z1, 1); if (H < 5.2) { U.uRmA.value.set(R.x0, R.y0, R.z0, 5.5); U.uRmC.value.set(Math.max(1, Math.round(w / 4.5)), Math.max(1, Math.round(d / 4.5)), R.y1 - 0.7, 0.95); } else if (H < 8.2) { U.uRmA.value.set(R.x0, R.y0, R.z0, 16); U.uRmC.value.set(Math.max(1, Math.round(w / 6.6)), Math.max(1, Math.round(d / 5.6)), R.y1 - 2, 0.95); } else { U.uRmA.value.set(R.x0, R.y0, R.z0, 95); U.uRmC.value.set(1, 1, R.y1 - 4.2, 1.25); } } else U.uRmB.value.w = 0;
       const o0 = own; own = inRoom ? inRoom.b : null; if (own !== o0) sunT = Math.min(sunT, 0.05); sealed = !!(inRoom && !iso && closed.has(inRoom.id));
       const want = inRoom && iso ? 1 : 0; cutK += Math.sign(want - cutK) * Math.min(Math.abs(want - cutK), dt * 4); U.uCutY.value.z = cutK * 1.02; U.uPivot.value.copy(focus);
-      const cone = iso ? 1 : 0; coneK += Math.sign(cone - coneK) * Math.min(Math.abs(cone - coneK), dt * 3); U.uCone.value = coneK;
+      const thru = !iso && G.cam?.through ? 1 : 0, cone = iso || thru ? 1 : 0; coneK += Math.sign(cone - coneK) * Math.min(Math.abs(cone - coneK), dt * (iso ? 3 : thru ? 30 : 6)); U.uCone.value = coneK;
       W.cut = cutK; W.cutRoom = cutRoom; for (const p of parts) p.update?.(dt, focus, q);
     },
     render() {

@@ -29,7 +29,7 @@ export function createCam(G) {
     const r = G.space ? G.space.ray(focus.x, focus.y, focus.z, px, py, pz, 0.16) : 1; return r;
   }
   function update(dt) {
-    t += dt; const p = G.player, car = p.vehicle; let fov = 50, rawF = false; c.bank = damp(c.bank, 0, 5, dt); c.cut = null;
+    t += dt; const p = G.player, car = p.vehicle; let fov = 50, rawF = false; c.through = 0; c.bank = damp(c.bank, 0, 5, dt); c.cut = null;
     const drive = p.state === 'drive' && car, ride = p.state === 'ride'; c.inside = p.room ?? null; c.lookT += dt; c.orbit.t += dt;
     if (first) { focus.set(p.pos.x, p.pos.y + 1.4, p.pos.z); Y.x = p.pos.y; Y.v = 0; }
     const shot = c.shots[c.shots.length - 1];
@@ -50,8 +50,16 @@ export function createCam(G) {
     } else {
       const sp = p.speed || 0; spring(Y, p.pos.y + (p.visY || 0), 17, 0.95, dt); const port = camera.aspect < 1;
       if (c.lookT > 1.4 && sp > 0.8) { const w = wrap(p.yaw - c.yaw), side = Math.abs(w) < 2.3 ? 1 : 0; c.yaw = wrap(c.yaw + w * side * (1 - Math.exp(-dt * (0.55 + sp * 0.22)))); c.pitch = damp(c.pitch, 0.23, 0.8, dt); }
-      const inside = c.inside != null, D = Math.min(c.dist, inside ? 3.4 : 9) * (port ? 1.12 : 1) + sp * 0.10; const sh = inside ? 0.22 : 0.36, rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw); focus.x = damp(focus.x, p.pos.x + rx * sh, 26, dt); focus.z = damp(focus.z, p.pos.z + rz * sh, 26, dt); focus.y = Y.x + 1.52;
-      const pi = c.pitch + (c.lift3 || 0), ch = Math.cos(pi), px = focus.x + Math.sin(c.yaw) * ch * D, py = focus.y + Math.sin(pi) * D, pz = focus.z + Math.cos(c.yaw) * ch * D, free = q => clip(focus.x + Math.sin(c.yaw) * Math.cos(q) * D, focus.y + Math.sin(q) * D, focus.z + Math.cos(c.yaw) * Math.cos(q) * D) * D - 0.12; let k = free(pi); if (inside || k < 1.7) { let w = 0; if (k < 1.9 && c.lookT > 0.6) for (const u of [0.3, 0.55, 0.8]) { const k2 = free(c.pitch + u); if (k2 > k + 0.45) { w = u; if (k2 > 2.4) break; } } c.lift3 = damp(c.lift3 || 0, w, 3, dt); } else c.lift3 = damp(c.lift3 || 0, 0, 2, dt); c.arm = k < c.arm ? damp(c.arm, k, 28, dt) : damp(c.arm, k, 3.5, dt); if (c.arm > k + 0.4) c.arm = k + 0.4; c.arm = Math.max(0.35, c.arm); const f = c.arm / D; eye.set(lerp(focus.x, px, f), lerp(focus.y, py, f), lerp(focus.z, pz, f));
+      const inside = c.inside != null, D = Math.min(c.dist, inside ? 3.4 : 9) * (port ? 1.12 : 1) + sp * 0.10; const sh = (inside ? 0.22 : 0.36) * clamp((c.arm - 0.5) / 1.5), rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw); focus.x = damp(focus.x, p.pos.x + rx * sh, 26, dt); focus.z = damp(focus.z, p.pos.z + rz * sh, 26, dt); focus.y = Y.x + 1.52;
+      const free = (q, yw = c.yaw, ax = 0, az = 0) => { const h = Math.cos(q), x = focus.x + ax, z = focus.z + az, X = x + Math.sin(yw) * h * D, Z = z + Math.cos(yw) * h * D, y2 = focus.y + Math.sin(q) * D; return (G.space ? G.space.ray(x, focus.y, z, X, y2, Z, 0.16) : 1) * D - 0.12; };
+      let pi = c.pitch + (c.lift3 || 0), k = free(pi), T = k; const own = c.lookT > 0.6;
+      // look ahead: what will be in the way when you are through the door? start closing in now, not when it happens
+      if (sp > 0.8) for (const s of [0.14, 0.3, 0.48]) { const ax = p.vel.x * s, az = p.vel.z * s; if (G.space && G.space.ray(focus.x, focus.y, focus.z, focus.x + ax, focus.y, focus.z + az, 0.05) < 1) break; T = Math.min(T, free(pi, c.yaw, ax, az) + s * 1.5); }
+      // too close: climb over it, duck under the lintel, or swing round the corner, whichever gives most room
+      let lift = 0, swing = 0; if (own && T < 2.1) { let bk = T + 0.35; for (const u of [-0.16, 0.3, 0.55, 0.8]) { const q = free(c.pitch + u) - Math.abs(u) * 0.4; if (q > bk) { bk = q; lift = u; } } if (sp > 0.8) for (const w of [0.3, -0.3, 0.6, -0.6]) { const q = free(pi, c.yaw + w) - Math.abs(w) * 0.9; if (q > bk) { bk = q; swing = w; lift = 0; } } }
+      c.lift3 = damp(c.lift3 || 0, lift, lift ? 4 : 1.6, dt); c.swing = damp(c.swing || 0, swing, 5, dt); if (own) c.yaw = wrap(c.yaw + c.swing * dt * 3.2); pi = c.pitch + c.lift3; k = free(pi); T = Math.min(T, k);
+      // a wall that slips in between dissolves for the moment it takes to glide past it (W reads cam.through), so doors never make the picture jump
+      const over = c.arm - k; c.through = over > 0.02 ? 1 : 0; c.arm = T < c.arm ? Math.max(T, c.arm - clamp((c.arm - T) * 5.5, 2.2, 14) * dt) : damp(c.arm, T, 2.6, dt); c.arm = Math.max(0.3, c.arm); const f = c.arm, h = Math.cos(pi); eye.set(focus.x + Math.sin(c.yaw) * h * f, focus.y + Math.sin(pi) * f, focus.z + Math.cos(c.yaw) * h * f);
       const g = G.space?.under(eye.x, eye.z, eye.y + 0.3, 0.5).y ?? -99; if (eye.y < g + 0.25 && eye.y > g - 3) eye.y = g + 0.25; look.copy(focus); fov = 52 + clamp(sp - 2, 0, 3) * 1.6;
     }
     if (shot) { const P = typeof shot.pos === 'function' ? shot.pos() : shot.pos, L = typeof shot.look === 'function' ? shot.look() : shot.look; if (P) eye.set(P.x ?? P[0], P.y ?? P[1], P.z ?? P[2]); if (L) look.set(L.x ?? L[0], L.y ?? L[1], L.z ?? L[2]); if (shot.fov) fov = shot.fov; if (typeof shot.hold === 'number' && (shot.hold -= dt) <= 0) { c.shots.splice(c.shots.indexOf(shot), 1); c.glide(shot.easeOut ?? 0.7); } }
