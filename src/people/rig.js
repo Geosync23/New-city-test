@@ -4,17 +4,17 @@
 export const BONES = ['hips','chest','head','armL','foreL','handL','armR','foreR','handR','thighL','shinL','footL','thighR','shinR','footR','prop','skirt'];
 export const B = Object.freeze(Object.fromEntries(BONES.map((n, i) => [n, i]))), NB = BONES.length;
 /** rest joint positions (x is mirrored for L) */
-export const J = { hips: 0.90, waist: 1.00, neck: 1.385, shoulderY: 1.315, shoulderX: 0.178, elbow: 1.055, wrist: 0.82, hipX: 0.088, hipY: 0.86, knee: 0.475, ankle: 0.085 };
+export const J = { hips: 0.90, waist: 1.00, neck: 1.385, shoulderY: 1.315, shoulderX: 0.162, elbow: 1.055, wrist: 0.82, hipX: 0.088, hipY: 0.86, knee: 0.475, ankle: 0.085 };
 const REST = [[0, J.hips, 0], [0, J.waist, 0], [0, J.neck, 0],
   [-J.shoulderX, J.shoulderY, 0], [-J.shoulderX, J.elbow, 0], [-J.shoulderX, J.wrist, 0], [J.shoulderX, J.shoulderY, 0], [J.shoulderX, J.elbow, 0], [J.shoulderX, J.wrist, 0],
-  [-J.hipX, J.hipY, 0], [-J.hipX, J.knee, 0], [-J.hipX, J.ankle, 0], [J.hipX, J.hipY, 0], [J.hipX, J.knee, 0], [J.hipX, J.ankle, 0], [0, 0, 0], [0, J.hips + 0.06, 0]];
+  [-J.hipX, J.hipY, 0], [-J.hipX, J.knee, 0], [-J.hipX, J.ankle, 0], [J.hipX, J.hipY, 0], [J.hipX, J.knee, 0], [J.hipX, J.ankle, 0], [0, 0, 0], [0, J.hipY, 0]];
 
 export const CH = ['HX','HY','HZ','HP','HYW','HR','CP','CY','CR','NP','NY','NR','LX','LY','LZ','RX','RY','RZ','LW','RW','LE','RE','AX','AY','AZ','AP','AW','BX','BY','BZ','BP','BW','KO','SQ','PX','PY','PZ','PP','PR'];
 export const C = Object.freeze(Object.fromEntries(CH.map((n, i) => [n, i]))), NC = CH.length;
 /** P = pitch forward, Y(W) = turn left, R = tilt left; L/R hand target (chest space), A/B left/right ankle target, E elbow out */
 export const REST_POSE = new Float32Array(NC);
 export function resetPose(p) {
-  p.fill(0); p[C.LX] = -0.205; p[C.RX] = 0.205; p[C.LY] = p[C.RY] = 0.815; p[C.LZ] = p[C.RZ] = -0.03; p[C.LE] = p[C.RE] = 0.25;
+  p.fill(0); p[C.LX] = -0.188; p[C.RX] = 0.188; p[C.LY] = p[C.RY] = 0.815; p[C.LZ] = p[C.RZ] = -0.03; p[C.LE] = p[C.RE] = 0.25;
   p[C.AX] = -0.092; p[C.BX] = 0.092; p[C.AY] = p[C.BY] = J.ankle; p[C.AW] = 0.14; p[C.BW] = -0.14; p[C.SQ] = 1; return p;
 }
 resetPose(REST_POSE);
@@ -52,6 +52,8 @@ function limb(o1, o2, sx, sy, sz, tx, ty, tz, l1, l2, px, py, pz, sign) {
 const L1 = J.shoulderY - J.elbow, L2 = J.elbow - J.wrist, K1 = J.hipY - J.knee, K2 = J.knee - J.ankle;
 
 /** two-handed props sit between the hands and follow the chest; the others are in the right hand */
+/** hang or stand upright whatever the wrist does: bag broom cup umbrella flowers */
+export const UPRIGHT = new Set([3, 5, 7, 9, 16]);
 export const TWO_HAND = new Set([1, 2, 4, 8, 12, 17, 20]);
 
 /** root: 3x4 row-major (scale included); body {head,chest,hip} proportions; writes NB*12 floats into out at `at` */
@@ -80,8 +82,14 @@ export function solve(p, root, body, prop, out, at) {
     const l = 60, r = 96; for (let i = 0; i < 12; i++) M[q + i] = M[12 + i];
     for (let i = 0; i < 12; i += 4) M[q + i + 3] = (M[l + i + 3] + M[r + i + 3]) / 2 + M[12 + i] * p[C.PX] + M[13 + i] * p[C.PY] + M[14 + i] * p[C.PZ];
     setEuler(T, 0, 0, 0, 0, 0, p[C.PP], p[C.PR]); mul(M, q, M, q, T, 0);
+  } else if (UPRIGHT.has(prop)) {   // hangs or stands by gravity, turns with the body
+    setEuler(M, q, M[99] - M[97] * 0.07 + p[C.PX], M[103] - M[101] * 0.07 + p[C.PY], M[107] - M[105] * 0.07 + p[C.PZ], p[C.HYW] + p[C.CY] * 0.6, p[C.PP], p[C.PR]);
   } else { setEuler(T, 0, p[C.PX], p[C.PY] - 0.07, p[C.PZ], 0, p[C.PP], p[C.PR]); mul(M, q, M, 96, T, 0); }
-  setEuler(T, 0, 0, 0.06, 0, 0, -p[C.CP] * 0.15, 0); mul(M, 192, M, 0, T, 0);
+  {   // skirt: follows the average of both thighs, so cloth folds when sitting and swings when walking
+    let yx = M[109] + M[145], yy = M[113] + M[149], yz = M[117] + M[153], l = 1 / (sqrt(yx * yx + yy * yy + yz * yz) || 1); yx *= l; yy *= l; yz *= l;
+    let xx = M[0], xy = M[4], xz = M[8]; const d = xx * yx + xy * yy + xz * yz; xx -= yx * d; xy -= yy * d; xz -= yz * d; l = 1 / (sqrt(xx * xx + xy * xy + xz * xz) || 1);
+    const h = J.hipY - J.hips; basis(192, M[1] * h + M[3], M[5] * h + M[7], M[9] * h + M[11], yx, yy, yz, xx * l, xy * l, xz * l);
+  }
   if (body.head !== 1) for (let i = 24; i < 36; i += 4) { M[i] *= body.head; M[i + 1] *= body.head; M[i + 2] *= body.head; }
   if (body.chest !== 1) for (let i = 12; i < 24; i += 4) M[i] *= body.chest;
   if (body.hip !== 1) for (let i = 0; i < 12; i += 4) { M[i] *= body.hip; M[192 + i] *= body.hip; }
