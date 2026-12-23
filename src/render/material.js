@@ -30,7 +30,8 @@ const FRAG = /* glsl */`
     vec3 room = mix(vec3(0.030,0.040,0.048), vec3(0.075,0.070,0.062), g.y);
     float bl = step(0.52,h2)*step(1.0-g.y, 0.18+0.6*dlHash(h2*33.0)); vec3 blind = mix(vec3(0.55,0.50,0.42), vec3(0.62,0.42,0.30), step(0.8,h2));
     if(m!=3) room = mix(room, blind*0.55, bl*0.8);
-    if(m==3){ float gx = g.x*7.0+h; float sh = step(0.5,fract(gx))*step(g.y,0.25+0.35*dlHash2(vec2(floor(gx),h))); vec3 gd = 0.5+0.5*cos(6.28*(dlHash2(vec2(floor(gx),h*3.0))+vec3(0.0,0.33,0.6))); room = mix(vec3(0.55,0.36,0.18)*(0.35+0.9*g.y), gd*vec3(0.42,0.30,0.22), sh*0.8); }
+    if(m==3){ float shelf = g.y < 0.30 ? 0.0 : g.y < 0.56 ? 1.0 : 2.0; float y0 = shelf < 0.5 ? 0.04 : shelf < 1.5 ? 0.32 : 0.58, gx = g.x*(shelf < 0.5 ? 5.0 : 9.0)+h*3.0; float k1 = dlHash2(vec2(floor(gx),shelf+floor(h*40.0))), k2 = dlHash(k1*51.0); float hh = (shelf < 0.5 ? 0.11 : 0.07)+0.10*k1, wd = 0.22+0.22*k2; vec2 o = vec2(fract(gx)-0.5, (g.y-y0)/hh); float bx = step(abs(o.x), k2 > 0.5 ? wd : wd*sqrt(max(0.0, 1.0-pow(abs(o.y*2.0-1.0),2.0))))*step(0.0,o.y)*step(o.y,1.0)*step(0.18,k1);
+      vec3 gd = k2 < 0.25 ? vec3(0.50,0.13,0.08) : k2 < 0.45 ? vec3(0.62,0.42,0.14) : k2 < 0.62 ? vec3(0.13,0.30,0.30) : k2 < 0.8 ? vec3(0.60,0.52,0.40) : vec3(0.20,0.24,0.12); vec3 back = vec3(0.58,0.37,0.18)*(0.32+0.75*g.y)*(0.85+0.3*texture2D(uNoise, uv*0.7+h).r); float ledge = (1.0-smoothstep(0.0,0.012,abs(g.y-0.31)))+(1.0-smoothstep(0.0,0.012,abs(g.y-0.57))); back = mix(back, vec3(0.16,0.09,0.05), clamp(ledge,0.0,1.0)); room = mix(back, gd*(0.7+0.5*o.y), bx*0.95); }
     vec3 warm = mix(vec3(1.0,0.60,0.26), vec3(1.0,0.74,0.46), step(0.6,h2)); if(h2 > 0.93) warm = vec3(0.45,0.62,1.0);
     em = m==3 ? room*mix(0.75, 0.95, uNight)*(1.0-fr) : on*warm*(0.45+0.55*g.y)*(1.0-fr)*wn*(1.0-0.5*bl);
     col = mix(m==7 ? base*(0.86+0.24*nL.r)*(0.92+0.14*nS.g) : base, room, wn*(1.0-fr)); refl = wn*(1.0-fr); ro = mix(0.8,0.35,refl); rN = normalize(dlNW + (vec3(h,h2,dlHash(h2*7.0))-0.5)*0.10);
@@ -78,7 +79,7 @@ const FRAG = /* glsl */`
     if(inn > 0.5) em += uIn*0.20*fz*refl; else {
     vec3 sk = dlSky(r, 1.0); float hz = smoothstep(0.02,0.22, r.y + (texture2D(uNoise, vec2(atan(r.x,r.z)*0.9,0.3)).g-0.5)*0.22); sk = mix(mix(vec3(0.20,0.17,0.15),vec3(0.02,0.022,0.035),uNight), sk, hz);
     em += sk*fz*refl*(m==13?1.0:0.95)*mix(0.35,1.0,ao); if(m==13) em += uLampC*uLampK*tw.r*0.10; } }
-  em += col*(inn > 0.5 ? uIn*uInK*(0.82+0.24*dlNW.y+0.10*dlNW.x)*ao : dlLampLight(tw, dlW, dlNW)*ao);
+  em += col*(inn > 0.5 ? dlRoomLight(dlNW, vdir, m==5 ? 1.1 : ro < 0.6 ? 0.35 : 0.0)*ao : dlLampLight(tw, dlW, dlNW)*ao);
   dlInn = inn; dlAO = ao; dlRo = ro; dlMe = me; dlEm = em; dlBump = bump; diffuseColor.rgb = col;
 }
 `;

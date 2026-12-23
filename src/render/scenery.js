@@ -21,7 +21,7 @@ export function createScenery({ mesh, casters }) {
   const water = new Builder(); water.col(0x2b6a63, C.WATER);
   for (const f of sides) for (let i = 1; i < P.length; i++) for (let k = 1; k < R.length; k++) {
     const p = [f(P[i - 1], R[k]), f(P[i], R[k]), f(P[i], R[k - 1]), f(P[i - 1], R[k - 1])], y = p.map(q => outer(...q)), m = (y[0] + y[1] + y[2] + y[3]) / 4, st = (Math.max(...y) - Math.min(...y)) / Math.hypot(p[0][0] - p[2][0], p[0][1] - p[2][1]);
-    const forest = Math.sin(p[0][0] * 0.03) * Math.cos(p[0][1] * 0.027) > 0.1; b.col(st > 1.6 ? 0x9a8c74 : m < 2.2 ? 0xc9b98e : forest ? 0x66793c : 0x7d8b45, st > 1.6 ? C.ROCK : m < 2.2 ? C.DIRT : C.GRASS);
+    const forest = Math.sin(p[0][0] * 0.03) * Math.cos(p[0][1] * 0.027) > 0.1; b.col(st > 1.6 ? 0x9a8c74 : m < 2.2 ? 0xc9b98e : forest ? 0x748540 : 0x788842, st > 1.6 ? C.ROCK : m < 2.2 ? C.DIRT : C.GRASS);
     const q = p.map((v, j) => [v[0], y[j], v[1]]); const nn = (q[1][0] - q[0][0]) * (q[3][2] - q[0][2]) - (q[1][2] - q[0][2]) * (q[3][0] - q[0][0]); nn < 0 ? b.quad(...q) : b.quad(q[3], q[2], q[1], q[0]);
     if (Math.min(...y) < WY) { const w = p.map(v => [v[0], WY, v[1]]); nn < 0 ? water.quad(...w) : water.quad(w[3], w[2], w[1], w[0]); }
   }

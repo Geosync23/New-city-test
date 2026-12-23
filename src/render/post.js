@@ -71,7 +71,7 @@ export function createPost(renderer) {
     setWet(on) { if (on === wet) return; const had = q.ao || q.tilt || wet; wet = on; if ((q.ao || q.tilt || wet) !== had) build(); },
     get scale() { return scale; }, setScale(s) { if (Math.abs(s - scale) < 0.01) return; scale = s; build(); },
     render(scene, camera, focusDist, focusRange, close = 0, water = null) {
-      aoM.uniforms.uR.value = 1.6 - 1.15 * close; aoM.uniforms.uK.value = 0.20 - 0.05 * close;
+      aoM.uniforms.uR.value = 1.6 - 1.15 * close; aoM.uniforms.uK.value = 0.15 - 0.075 * close;
       renderer.setRenderTarget(rt); renderer.render(scene, camera);
       const sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
       const u = down.uniforms, v = up.uniforms, src = (t, s) => { u.tA.value = t.texture; u.px.value.set(s / t.width, s / t.height); };

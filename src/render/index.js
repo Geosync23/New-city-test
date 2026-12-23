@@ -13,7 +13,7 @@ import { MAP } from '../shared/map.js';
 import { rng } from './textures.js';
 export { patchMaterial };
 
-const Q = [{ near: 60, far: 700, sh: 1024, r: 34, post: 'low', tree: 45 }, { near: 95, far: 900, sh: 1536, r: 44, post: 'mid', tree: 65 }, { near: 125, far: 1200, sh: 2048, r: 52, post: 'high', tree: 90 }];
+const Q = [{ near: 55, far: 700, sh: 1024, r: 34, post: 'low', tree: 45 }, { near: 82, far: 900, sh: 1536, r: 44, post: 'mid', tree: 65 }, { near: 110, far: 1200, sh: 2048, r: 52, post: 'high', tree: 90 }];
 const optional = async (path, f) => { try { return f(await import(path)); } catch (e) { console.error('render part', path, e); return null; } };
 
 export async function createWorld(G) {
@@ -23,8 +23,8 @@ export async function createWorld(G) {
   const group = new THREE.Group(); group.name = 'town'; group.matrixAutoUpdate = false; scene.add(group); const chunks = [], casters = [];
   const mesh = (b, o = {}) => { const m = new THREE.Mesh(b.geometry(), mat); m.castShadow = o.shadow !== false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.geometry.computeBoundingSphere(); group.add(m); m.userData.tris = b.tris; return m; };
   // ground
-  { const b = new Builder(); Gr.streets(b); mesh(b, { shadow: false }); } { const b = new Builder(); Gr.bridges(b); Gr.railings(b); casters.push(mesh(b)); }
-  for (const half of [0, 1]) { const b = new Builder(), r = rng(3); MAP.blocks.forEach((q, i) => { if ((i & 1) === half) Gr.blockGround(b, q, r); }); if (half) Gr.paths(b); casters.push(mesh(b)); } await breathe(0.5, 'Raising the houses');
+  { const b = new Builder(); b.bld[1] = 2; Gr.streets(b); mesh(b, { shadow: false }); } { const b = new Builder(); Gr.bridges(b); Gr.railings(b); casters.push(mesh(b)); }
+  for (const half of [0, 1]) { const b = new Builder(), r = rng(3); b.bld[1] = 2; MAP.blocks.forEach((q, i) => { if ((i & 1) === half) Gr.blockGround(b, q, r); }); if (half) Gr.paths(b); casters.push(mesh(b)); } await breathe(0.5, 'Raising the houses');
   // houses per block, two levels of detail
   for (const q of MAP.blocks) {
     const list = MAP.buildings.filter(h => !h.enter && h.kind !== 'landmark' && h.id !== 'markethall' && h.x > q.x0 && h.x < q.x1 && h.z > q.z0 && h.z < q.z1); if (!list.length) continue;
@@ -33,7 +33,7 @@ export async function createWorld(G) {
   { const b = new Builder(); for (const h of MAP.buildings) if (h.kind === 'landmark' || h.id === 'markethall') Tw.landmark(b, h); casters.push(mesh(b)); }
   for (const h of MAP.buildings) if (h.enter && !h.open) { const b = new Builder(); Tw.special(b, h.id); casters.push(mesh(b)); } await breathe(0.65, 'Planting trees');
   const trees = createTrees(scene), parts = [], ctx = { G, scene, group, mesh, mat, casters, sky, townMap, MAP, U };
-  for (const [p, f] of [['./scenery.js', m => m.createScenery(ctx)], ['./props.js', m => m.createProps(ctx)], ['./interior.js', m => m.createInteriors(ctx)], ['./dynamic.js', m => m.createDynamic(ctx)], ['./vehicles.js', m => m.createVehicles(ctx)], ['./stage.js', m => m.createStage(ctx)]]) { const r = await optional(p, f); if (r) parts.push(r); await breathe(0.7, 'Setting the tables'); }
+  for (const [p, f] of [['./scenery.js', m => m.createScenery(ctx)], ['./props.js', m => m.createProps(ctx)], ['./interior.js', m => m.createInteriors(ctx)], ['./dynamic.js', m => m.createDynamic(ctx)], ['./vehicles.js', m => m.createVehicles(ctx)], ['./stage.js', m => m.createStage(ctx)], ['./ambient.js', m => m.createAmbient(ctx)]]) { const r = await optional(p, f); if (r) parts.push(r); await breathe(0.7, 'Setting the tables'); }
 
   let q = Q[G.quality ?? 2], frame = 0, farT = 0, cutK = 0, cutRoom = null, coneK = 0, lodT = 0; const focus = new THREE.Vector3(), v = new THREE.Vector3(), ray = new THREE.Raycaster();
   const W = {

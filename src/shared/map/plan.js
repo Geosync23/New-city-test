@@ -75,8 +75,8 @@ export function planCity() {
   // canal
   for (let c = 0; c < 5; c++) {
     const b = BLOCK('r4c' + c), id = b.id, C = CANAL, yn = groundAt(b.x0 - 0.1, 147.5), ye = groundAt(b.x1 + 0.1, 147.5), ys = groundAt(b.x0 - 0.1, 168), yf = groundAt(b.x1 + 0.1, 168);
-    res(b.x0, 142, b.x1, 200); // the south bank stays low and green
-    z(id, { x0: b.x0, x1: b.x1, z0: 143.4, z1: C.z0, y: C.quay, surf: 'path' });
+    res(b.x0, 143.4, b.x1, 200); // the south bank stays low and green
+    z(id, { x0: b.x0, x1: b.x1, z0: 142.7, z1: C.z0, y: C.quay, surf: 'path' });
     z(id, { x0: b.x0, x1: b.x1, z0: C.z0, z1: C.z1, y: C.y - 1.2, surf: 'water' });
     z(id, { x0: b.x0, x1: b.x1, z0: C.z1, z1: C.s1 + 0.5, y: C.quay, surf: 'path' });
     z(id, { x0: b.x0, x1: b.x0 + 7, z0: 144, z1: 147, y: yn, y1: C.quay, axis: 'x', surf: 'stairs' });

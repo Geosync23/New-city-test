@@ -55,6 +55,8 @@ export const LAMP = /* glsl */`
 uniform highp sampler2D uLamp; uniform float uLampK, uInK; uniform vec3 uLampC, uIn; uniform vec4 uHall;
 vec4 dlTown(vec3 wp, vec3 n){ return texture2D(uLamp, (wp.xz + n.xz*0.55)/440.0+0.5); }
 float dlInside(vec4 t, vec3 wp, vec3 n){ return step(wp.y + n.y*0.5, t.b); }
+/** light of a room: from above, with a soft highlight on polished things */
+vec3 dlRoomLight(vec3 n, vec3 v, float gloss){ vec3 l = normalize(vec3(0.35,0.86,0.36)); float d = 0.74+0.18*n.y+0.20*dot(n,l); return uIn*uInK*(d + gloss*pow(max(dot(reflect(v,n),l),0.0),9.0)); }
 vec3 dlLampLight(vec4 t, vec3 wp, vec3 n){ float h = wp.y - t.g; return uLampC*(t.r*smoothstep(8.5,1.5,h)*(0.55+0.45*n.y) + t.a*smoothstep(4.2,0.6,h)*0.8)*uLampK; }
 `;
 /** cutaway. uCutR: house rectangle, uCutY: floor, ceiling cut, strength, wall height left standing. flag 1 = wall or facade */
@@ -63,11 +65,11 @@ uniform vec4 uCutR, uCutY; uniform vec3 uPivot; uniform vec2 uCamH; uniform floa
 float dlIGN(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056,0.00583715)))); }
 bool dlCut(vec3 wp, float flag){
   float q = dlIGN(floor(gl_FragCoord.xy));
-  if(uCutY.z > 0.01 && wp.x > uCutR.x && wp.x < uCutR.z && wp.z > uCutR.y && wp.z < uCutR.w){
+  if(flag < 1.5 && uCutY.z > 0.01 && wp.x > uCutR.x && wp.x < uCutR.z && wp.z > uCutR.y && wp.z < uCutR.w){
     if(wp.y > uCutY.y && q < uCutY.z) return true;
     if(flag > 0.5 && wp.y > uCutY.x + uCutY.w && dot(wp.xz - uPivot.xz, uCamH) > 0.35 && q < uCutY.z) return true;
   }
-  if(uCone > 0.01 && flag > 0.5){
+  if(uCone > 0.01 && flag > 0.5 && flag < 1.5){
     vec3 ax = uPivot - cameraPosition; float L = length(ax); ax /= L; vec3 v = wp - cameraPosition; float a = dot(v, ax), r = length((v - ax*a)*vec3(1.0,1.2,1.0)), R = (0.9 + a*0.075)*uCone, e = 0.3 + 0.025*a;
     float k = (1.0 - smoothstep(R - e, R, r))*(1.0 - smoothstep(L - 2.4, L - 1.5, a)); if(q < k*1.02) return true;
   }
@@ -101,7 +103,7 @@ export function patchMaterial(mat, { cut = false } = {}) {
     if (!s.vertexShader.includes('transformedNormal =') && !/defaultnormal_vertex/.test(s.vertexShader)) s.vertexShader = s.vertexShader.replace(/dlNW = normalize\(.*\);/, 'dlNW = vec3(0.0,1.0,0.0);');
     s.fragmentShader = sunHook(s.fragmentShader).replace('#include <common>', `#include <common>\nvarying vec3 dlW; varying vec3 dlNW; uniform sampler2D uNoise;\n${UTIL}${SKY}${FOG}${FAR}${LAMP}${cut ? CUT : ''}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      { vec4 tw = dlTown(dlW, dlNW); float inn = dlInside(tw, dlW, dlNW); reflectedLight.indirectDiffuse *= 1.0-0.7*inn; reflectedLight.indirectDiffuse += diffuseColor.rgb*(inn > 0.5 ? uIn*uInK*(0.80+0.24*dlNW.y+0.10*dlNW.x) : dlLampLight(tw, dlW, dlNW)); }`)
+      { vec4 tw = dlTown(dlW, dlNW); float inn = dlInside(tw, dlW, dlNW); reflectedLight.indirectDiffuse *= 1.0-0.7*inn; reflectedLight.indirectDiffuse += diffuseColor.rgb*(inn > 0.5 ? dlRoomLight(normalize(dlNW), normalize(dlW-cameraPosition), 0.0) : dlLampLight(tw, dlW, dlNW)); }`)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb = dlFog(gl_FragColor.rgb, dlW);');
     if (cut) s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() {\nif(dlCut(dlW, 0.0)) discard;');
   };

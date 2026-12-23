@@ -102,6 +102,15 @@ export class Builder {
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.divideScalar(h || 1));
     this.pushM(new THREE.Matrix4().compose(A, q, new THREE.Vector3(1, 1, 1))); this.box(0, 0, 0, w, h, d, 'xXzZ'); return this.pop();
   }
+  /** smooth skin over cross-sections along z. S: [z, halfWidth, yBottom, yTop, roundness 0..1]; closed at both ends */
+  loft(S, seg = 14, bulge = 0.5) {
+    const ring = ([z, w, y0, y1, r = 0.5]) => { const c = (y0 + y1) / 2, h = (y1 - y0) / 2, out = []; for (let k = 0; k < seg; k++) { const a = (k + 0.5) / seg * Math.PI * 2, s = Math.sin(a), q = Math.cos(a), e = 1 - r * 0.62; out.push([Math.sign(s) * Math.abs(s) ** e * w, c - Math.sign(q) * Math.abs(q) ** e * h, z]); } return out; };
+    const R = S.map(ring), n = R.length, base = this.p.length / 3, P = (i, k) => R[i][(k + seg) % seg];
+    for (let i = 0; i < n; i++) for (let k = 0; k <= seg; k++) { const p = P(i, k), a = P(i, k - 1), c = P(i, k + 1), d = P(Math.max(0, i - 1), k), e = P(Math.min(n - 1, i + 1), k), ux = c[0] - a[0], uy = c[1] - a[1], uz = c[2] - a[2], vx = e[0] - d[0], vy = e[1] - d[1], vz = e[2] - d[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const cx = p[0], cy = p[1] - (S[i][2] + S[i][3]) / 2; if (nx * cx + ny * cy < 0) { nx = -nx; ny = -ny; nz = -nz; } this.vert(...p, ...nrm3([nx, ny, nz].map(v => v || 1e-5)), p[2], p[1]); }
+    const W = seg + 1; for (let i = 1; i < n; i++) for (let k = 0; k < seg; k++) { const a = base + (i - 1) * W + k, c = a + 1, d = a + W, e = d + 1; this.i.push(a, c, d, c, e, d); }
+    for (const [i, s] of [[0, -1], [n - 1, 1]]) { const o = this.vert(0, (S[i][2] + S[i][3]) / 2, S[i][0] + s * 0.02, 0, 0, s, 0, 0), q = R[i].map(p => this.vert(...p, 0, 0, s, p[0], p[1])); for (let k = 0; k < seg; k++) { const j = (k + 1) % seg; s < 0 ? this.i.push(o, q[k], q[j]) : this.i.push(o, q[j], q[k]); } }
+    return this;
+  }
   /** noisy blob for foliage / bushes / rocks. shade: light top, dark underside through ao */
   blob(x, y, z, rx, ry, rz, r, rough = 0.18, detail = 1, soft = null) {
     const g = ico(detail), base = this.p.length / 3, jit = g.v.map(() => 1 + (r() - 0.5) * 2 * rough);

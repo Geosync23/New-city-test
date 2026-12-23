@@ -113,6 +113,8 @@ function parks() {
   path([-1, 127.25], [-1, 134], [-1, 139], [-1, 143.5], [-1, 148.8]); path([3, 130.8], [-1, 134]); bench(-14, 133, S); bench(12, 133, S); path([151, 127.25], [151, 136], [151, 143.5], [151, 148.8]); 
   const zs = BLOCK('r4c4').zones; // steps down from the east station square
   sight('sketch', -20, 149.4, S); sight('picnic', -170, 180, 0); sight('picnic', -150, 184, 1); prop('blanket', -170, 180, 0.4); prop('blanket', -150, 184, 1); sight('dogs', -182, 178, 2); sight('palms', -1, 189, N); sight('garden', 150, 182, 0); sight('garden', 178, 186, 0); sight('yoga', -160, 176, 0); sight('yoga', -156, 176, 0); prop('allotment', 150, 184, 0); prop('allotment', 176, 184, 0);
+  // depot yard
+  for (const [k, x, z, y] of [['pallet_stack', 134, 104, 0], ['pallet_stack', 136.6, 104.4, 0.3], ['crates', 134.4, 100.8, 0.2], ['crates', 193.6, 86, 0], ['pallet_stack', 193.4, 90, 0.1], ['crates', 193.6, 93.4, 0.6], ['skip', 193, 100, 0], ['planter_tree', 189, 80.4, 0], ['planter_tree', 180.6, 80.4, 0], ['bikes', 186, 80.6, S]]) prop(k, x, z, y, k === 'bikes' || k === 'planter_tree' ? {} : { solid: 'box' }); tree(189, 80.4, { s: 0.6, tub: true }); tree(180.6, 80.4, { s: 0.6, tub: true }); for (const x of [150, 162, 174, 186]) tree(x, 109.3, { s: 0.7 });
   // Cooper's Steps: cafe tables on the landings
   for (let k = 1; k < 4; k++) { const z = -116 + 62 * k / 4 + 2.2; prop('planter_tree', -40, z, 0); tree(-40, z, { s: 0.8, tub: true }); if (k > 1) for (const s of [-1, 1]) { prop('cafe_set', -40 + s * 3, z, 0); sight('terrace', -40 + s * 3 - 0.8, z, E, { seat: 0.46 }); sight('terrace', -40 + s * 3 + 0.8, z, W, { seat: 0.46 }); } else { bench(-37, z, S); bench(-43, z, S); } }
   // small court beside the flats
