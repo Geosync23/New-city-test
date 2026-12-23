@@ -42,7 +42,7 @@ export class Sim {
     const S = this.S, c = this.city, R = this.R, map = c.map; populate(this); const mina = S.people.find(p => p.key === 'neighbour'); if (mina && this.liftOf[mina.home] >= 0) mina.floor = 10;
     for (const p of S.people) { if (p.home < 0) { p.at = 'out'; p.vis = 0; p.y = -50; continue; } const n = homeNode(this, p), N = c.nodes[n]; p.x = N[0]; p.y = N[1]; p.z = N[2]; p.node = n; p.place = p.home + 1; p.at = 'home'; const h = S.homes[p.hh]; if (!h.stocked) { h.stocked = 1; for (let i = 0; i < 1 + h.who.length * R.r(2, 8); i++) { const f = R.pick(PRODUCTS.filter(q => q.shop === 'grocery' && q.food > .09)); this.make(h.pantry, f.id, 1); } } }
     const tr = this.traffic, own = map.parking?.findIndex(p => p.kind === 'home'); const pc = tr.add(VEH.car, { colour: 200, owner: -2 }); S.playerCar = pc.id; if (own >= 0) tr.putBay(pc, own);
-    for (const p of S.people) { if (p.home < 0 || p.age < 22 || p.age > 80 || p.car >= 0 || S.veh.length > 58 || !R.chance(.36)) continue; const n = c.nodes[this.doorNode(p.home)]; let b = -1, bd = 90; for (const B of c.bays) { if (B.kind !== 'kerb' || S.bayBy[B.i] >= 0 || B.i === own) continue; const d = Math.hypot(B.x - n[0], B.z - n[2]) + R.r(0, 25); if (d < bd) { bd = d; b = B.i; } } if (b < 0) continue; const v = tr.add(VEH.car, { colour: R.i(200), owner: p.id }); tr.putBay(v, b); p.car = v.id; }
+    for (const p of S.people) { if (p.home < 0 || p.age < 22 || p.age > 80 || p.car >= 0 || S.veh.length > 112 || !R.chance(.6)) continue; const n = c.nodes[this.doorNode(p.home)]; let b = -1, bd = 90; for (const B of c.bays) { if (B.kind !== 'kerb' || S.bayBy[B.i] >= 0 || B.i === own) continue; const d = Math.hypot(B.x - n[0], B.z - n[2]) + R.r(0, 25); if (d < bd) { bd = d; b = B.i; } } if (b < 0) continue; const v = tr.add(VEH.car, { colour: R.i(200), owner: p.id }); tr.putBay(v, b); p.car = v.id; }
     c.bays.forEach((B, i) => { if (B.van != null) { const v = tr.add(VEH.van, { colour: B.van }); tr.putBay(v, i); S.vans[B.van] = { v: v.id, bay: i, load: [], route: 0 }; } }); this.transit.setup();
     const td = S.people.filter(p => p.job === 'trucker'); for (let i = 0; i < 2 && td[i]; i++) { const v = tr.add(VEH.truck, { colour: 60 + i }); v.driver = td[i].id; S.trucks.push({ v: v.id, driver: td[i].id, at: -1, cargo: [], parcels: [], st: 'out', stops: [], i, run: -1 }); }
   }
@@ -64,10 +64,10 @@ export class Sim {
   paveNode(p) { const c = this.city; let b = this.pave[0], bd = 1e9; for (let i = 0; i < 12; i++) { const n = this.R.pick(this.pave), N = c.nodes[n], d = Math.abs(Math.hypot(N[0] - p.x, N[2] - p.z) - 25); if (d < bd) { bd = d; b = n; } } return b; }
   /** walkers make room for each other and for the player */
   avoid(p, v, dt) {
-    const S = this.S; if (p.place && p.ek !== 0) return v; const s = -Math.sin(p.yaw), c = -Math.cos(p.yaw), cx = Math.floor(p.x / G), cz = Math.floor(p.z / G); let side = 0;
+    const S = this.S; if (p.ek === 5 || p.ek === 2 && p.place) return v; const s = -Math.sin(p.yaw), c = -Math.cos(p.yaw), cx = Math.floor(p.x / G), cz = Math.floor(p.z / G); let side = 0;
     const see = (ox, oz, od, r) => { const dx = ox - p.x, dz = oz - p.z, f = dx * s + dz * c; if (f < -.1 || f > r + .5) return; const l = dx * -c + dz * s, a = Math.abs(l); if (a > r) return; side += (l > .02 ? -1 : 1) * (1 - a / r); if (od > 0 && f < .7 && a < .35) v = Math.min(v, Math.max(.45, od * .95)); };
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (let k = this.head[((cx + i) * 73 + (cz + j) * 1009) & (HN - 1)] - 1; k >= 0; k = this.next[k] - 1) { if (k === p.id) continue; const o = S.people[k]; if (Math.abs(o.y - p.y) > 1.5) continue; see(o.x, o.z, Math.cos(o.yaw - p.yaw) > .3 ? o.speed : 0, .62); }
-    const pl = S.player; if (pl.veh < 0 && Math.abs(pl.y - p.y) < 1.5) see(pl.x, pl.z, 0, .8); if (side) { const k = Math.max(-1, Math.min(1, side)) * .9 * dt; p.x += -c * k; p.z += s * k; } return v;
+    const pl = S.player; if (pl.veh < 0 && Math.abs(pl.y - p.y) < 1.5) see(pl.x, pl.z, 0, .8); if (side) { const k = Math.max(-1, Math.min(1, side)) * (p.place ? .5 : .9) * dt; p.x += -c * k; p.z += s * k; } return v;
   }
   // ---- one tenth of a second ----
   tick(dt = DT) {

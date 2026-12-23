@@ -40,7 +40,7 @@ export class Depot {
     if (V.load.length && !late && (!pending || V.load.length > 8 || m % 60 > 50 && V.load.length > 4) && m > 420) { p.rush = 1; say(p, 'Setting off on the delivery round', `${V.load.length} parcels on board`); V.route = 1; p.q.push(['go', sim.city.of(this.b, 'load')[k].i], ['fn', 'vanIn', k], ['fn', 'nextStop', k]); return; }
     const s = pickFree(sim, this.b, sim.R.pick(['break', 'locker', 'board']), p); if (s) wgo(sim, p, s, s.kind === 'break' ? 'Having a coffee' : 'Looking at the route', pending ? 'Waiting for the sorters' : 'No parcels for this van right now').push(['do', s.kind === 'break' ? A.drink : A.sign, 10, s.kind === 'break' ? O.cup : 0], ['do', A.idle, .3, 0]);
   }
-  ready(k) { return this.sim.S.parcels.filter(q => (q.st === 'chute' || q.st === 'rack') && q.van === k && q.by === -1).sort((a, b) => (a.to < 0 ? 0 : 1) - (b.to < 0 ? 0 : 1)); }
+  ready(k) { return this.sim.S.parcels.filter(q => (q.st === 'chute' || q.st === 'rack') && q.van === k && q.by === -1).sort((a, b) => (a.to < 0 ? 0 : 1) - (b.to < 0 ? 0 : 1) || a.born - b.born); }
   toChute(q, k) { const c = this.chutes[k], sh = this.chuteShelf(k), n = this.sim.S.parcels.filter(o => o.st === 'chute' && o.van === k).length; q.st = 'chute'; q.van = k; q.by = -1; const f = n % 6, l = n / 6 | 0; q.x = sh.x + ((f % 2) - .5) * .55; q.z = sh.z + ((f / 2 | 0) - 1) * .8; q.y = sh.y + .75 + l * .42; q.yaw = (q.id % 5 - 2) * .1; q.log.push(`Sorted into chute ${k + 1}`); }
   chuteShelf(k) { return this.sim.city.map.shelves.find(s => s.b === 'depot' && s.cat === 'chute' && s.van === k) || this.chutes[k]; }
 }
