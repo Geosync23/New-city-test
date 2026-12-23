@@ -74,7 +74,7 @@ export class Traffic {
     if (v.hold > 0) { see(.3, 0); v0 = .01; }
     if (!onConn) {
       const q = L.q; let lead = null; for (const o of q) if (o.s > v.s + .01 || (o.s === v.s && o.id < v.id)) { if (v.pass && o.s < v.passS) continue; if (o.pass && !v.pass && o.lat < -2) { lead = lead && lead.s < o.s ? lead : o; continue; } if (!lead || o.s < lead.s) lead = o; }
-      if (lead) { const g = lead.s - lead.len - v.s; see(g, lead.v); if (lead.hold > 0 && g < 7 && v.v < 2) blockBy = lead; }
+      if (lead) { const g = lead.s - lead.len - v.s; see(g, lead.v); if (g < 7 && v.v < 2 && (lead.hold > 0 || v.stuck > 14 && lead.v < .1 && q.some(o => o.s > lead.s && o.s < lead.s + 26 && o.hold > 5))) blockBy = lead; }
       if (!v.pass) for (const o of this.passers) if (o.lane === L.opp) { const os = L.len - o.s, g = os - v.s - 3; if (g > -2 && g < 40) see(Math.max(.3, g), 0); }
       for (const x of L.cross) { const d = x.s - 2.4 - (v.s + 1); if (d > -1.6 && d < 30 && c.crossings[x.x].n > 0) see(Math.max(.2, d), 0); }
       const g = v.goal, k = this.nextConn(v); if (k < 0 && g) { const d = g.s - v.s; see(Math.max(.05, d + 1.2), 0); if (d < 3 && g.kerb) v.lat += (1.1 - v.lat) * dt * 2; if (d < .9 && v.v < .7 || d < .15) { if (g.exit != null) { v.mode = 'off'; v.there = true; v.goal = null; v.y = -50; v.res = -1; v.v = 0; return; } if (g.bay != null) { const B = c.bays[g.bay], rev = this.backIn(B); v.man = { a: [v.x, v.y, v.z], b: [B.x, B.y, B.z], ya: v.yaw, yb: B.yaw, pa: v.pitch, pb: B.pitch, rev, t: 0, lane: v.lane, s: v.s }; v.mode = 'man'; v.stuck = 0; this.manCurve(v); return; } v.goal = null; v.there = true; v.v = 0; v.hold = Math.max(v.hold, .5); return; } ind = 1; }
