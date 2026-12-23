@@ -50,10 +50,10 @@ export class City {
   nearest(x, z, y, place = -1) { if (!this.cell) this.grid(); let b = -1, bd = 1e9; const cx = Math.floor(x / 16), cz = Math.floor(z / 16); for (let r = 0; r < 9; r++) { for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; for (const k of this.cell.get((cx + i) * 4096 + cz + j) || []) { const n = this.nodes[k]; if (place >= 0 && this.place[k] !== place) continue; const d = Math.hypot(n[0] - x, n[2] - z) + (y == null ? 0 : Math.abs(n[1] - y) * 3); if (d < bd) { bd = d; b = k; } } } if (b >= 0 && bd < r * 16) break; } return b; }
   /** route table towards a node: hop[i] = which of i's neighbours to take (255 = none), d[i] = length */
   to(dest) {
-    let t = this.tables.get(dest); if (t) return t; if (this.tables.size > 700) this.tables.delete(this.tables.keys().next().value);
+    let t = this.tables.get(dest); this.use = (this.use || 0) + 1; if (t) { t.u = this.use; return t; } if (this.tables.size > 640) { const old = [...this.tables].sort((a, b) => a[1].u - b[1].u); for (let i = 0; i < 80; i++) this.tables.delete(old[i][0]); }
     const N = this.N, hop = new Uint8Array(N).fill(255), d = new Float32Array(N).fill(1e9), done = new Uint8Array(N), h = new Heap(); d[dest] = 0; h.push(0, dest);
     while (h.size) { const u = h.pop(); if (done[u]) continue; done[u] = 1; for (let i = this.off[u]; i < this.off[u + 1]; i++) { const v = this.adj[i], c = d[u] + this.cost[i]; if (c < d[v]) { d[v] = c; for (let j = this.off[v]; j < this.off[v + 1]; j++) if (this.adj[j] === u && this.kind[j] === this.kind[i]) hop[v] = j - this.off[v]; h.push(c, v); } } }
-    t = { hop, d }; this.tables.set(dest, t); return t;
+    t = { hop, d, u: this.use }; this.tables.set(dest, t); return t;
   }
   len(a, b) { return this.to(b).d[a]; }
 
