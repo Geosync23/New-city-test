@@ -35,7 +35,7 @@ export function railing(b, p, q, h = 0.95, posts = 1.5) { // p,q = [x,y,z] on th
 }
 const surfCol = { grass: [COL.grass, C.GRASS], path: [COL.path, C.PAVER], court: [0x7f8547, C.GRASS], yard: [COL.yard, C.ASPHALT], stairs: [COL.path, C.STONE], water: [0x4a5a48, C.DIRT], floor: [COL.court, C.DIRT] };
 
-export function streets(b) { // all street pieces, in one batch
+export function streets(b, cut = () => {}) { // cut() closes a piece
   const junc = (i, j) => {
     const x = X[i], z = Z[j], y = H[j][i], R = ROAD, h = () => y; b.col(COL.road, C.ASPHALT);
     const arm = { n: T.drivable(T.armKind(i, j, 'n')), s: T.drivable(T.armKind(i, j, 's')), w: !!T.armKind(i, j, 'w'), e: !!T.armKind(i, j, 'e') };
@@ -48,9 +48,9 @@ export function streets(b) { // all street pieces, in one batch
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const a = Math.min(x + sx * R, x + sx * HALF), c = Math.max(x + sx * R, x + sx * HALF), d = Math.min(z + sz * R, z + sz * HALF), e = Math.max(z + sz * R, z + sz * HALF); b.col(COL.pave, C.PAVER); b.ground(a, d, c, e, y + KERB); b.col(COL.kerb, C.STONE); const eA = sx > 0 ? arm.e : arm.w, nA = sz > 0 ? arm.s : arm.n; if (nA) wall(b, [x + sx * R, d], [x + sx * R, e], y, y, y + KERB, y + KERB, -sx, 0); if (eA) wall(b, [a, z + sz * R], [c, z + sz * R], y, y, y + KERB, y + KERB, 0, -sz); }
     for (const [k, sx, sz] of [['n', -1, -1], ['s', 1, 1]]) if (arm[k]) { b.col(COL.white, C.PAINT); b.ground(Math.min(x, x + sx * 3.3), z + sz * 9.25 - 0.17, Math.max(x, x + sx * 3.3), z + sz * 9.25 + 0.17, y + 0.02); }
   };
-  for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) junc(i, j);
+  for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) { junc(i, j); cut(); }
   for (const s of MAP.streets) {
-    const ax = s.axis === 'x', a = (ax ? X[s.i] : Z[s.j]) + HALF, e = (ax ? X[s.i + 1] : Z[s.j + 1]) - HALF, c = ax ? Z[s.j] : X[s.i], hh = ax ? t => T.ewHeight(s.j, s.i, t) : t => T.nsHeight(s.i, s.j, t), h = ax ? x => hh(x) : (x, z) => hh(z);
+    cut(); const ax = s.axis === 'x', a = (ax ? X[s.i] : Z[s.j]) + HALF, e = (ax ? X[s.i + 1] : Z[s.j + 1]) - HALF, c = ax ? Z[s.j] : X[s.i], hh = ax ? t => T.ewHeight(s.j, s.i, t) : t => T.nsHeight(s.i, s.j, t), h = ax ? x => hh(x) : (x, z) => hh(z);
     if (s.kind === 'steps') { cooper(b, c, a, e, hh); continue; } if (s.kind === 'serpentine') { serpentine(b, a, e, hh); continue; }
     const st = 2.6, rect = (o0, o1, lift, ao) => ax ? drape(b, a, c + o0, e, c + o1, h, st, 99, lift, ao) : drape(b, c + o0, a, c + o1, e, h, 99, st, lift, ao), br = s.kind === 'bridge';
     b.col(COL.road, C.ASPHALT); rect(-ROAD, 0, 0, (x, z) => Math.abs((ax ? z : x) - c) > 5 ? 0.72 : 1); rect(0, ROAD, 0, (x, z) => Math.abs((ax ? z : x) - c) > 5 ? 0.72 : 1);
@@ -99,16 +99,16 @@ export function blockGround(b, bl, rnd) {
   for (const q of bl.zones) if (q.surf === 'stairs' && q.y1 !== undefined) steps(b, q.x0, q.z0, q.x1, q.z1, q.y, q.y1, q.axis);
 }
 /** iron railings along every drop, joined into long pieces */
-export function railings(b) {
+export function railings(b, cut = () => {}) {
   const by = new Map(); for (const d of MAP.drops) { if (d.hi - d.lo < 0.5) continue; const k = d.axis + d.at.toFixed(2) + d.up; (by.get(k) || by.set(k, []).get(k)).push(d); }
   for (const L of by.values()) { L.sort((p, q) => p.a - q.a); let run = null; const hi = (d, t) => { const o = d.up * -0.2; return d.axis === 'z' ? T.groundAt(d.at + (d.up < 0 ? -0.15 : 0.15), t) : T.groundAt(t, d.at + (d.up < 0 ? -0.15 : 0.15)); };
     const put = () => { if (!run) return; const o = run.d.up < 0 ? -0.08 : 0.08, at = run.d.at + o, y0 = hi(run.d, run.a + 0.05), y1 = hi(run.d, run.c - 0.05); run.d.axis === 'z' ? railing(b, [at, y0, run.a], [at, y1, run.c]) : railing(b, [run.a, y0, at], [run.c, y1, at]); run = null; };
-    for (const d of L) { const s = (hi(d, d.c - 0.05) - hi(d, d.a + 0.05)); if (run && Math.abs(run.c - d.a) < 0.05 && Math.abs(run.s - s) < 0.04 && run.c - run.a < 12) { run.c = d.c; } else { put(); run = { a: d.a, c: d.c, s, d }; } } put(); }
+    for (const d of L) { const s = (hi(d, d.c - 0.05) - hi(d, d.a + 0.05)); if (run && Math.abs(run.c - d.a) < 0.05 && Math.abs(run.s - s) < 0.04 && run.c - run.a < 12) { run.c = d.c; } else { put(); if (b.i.length > 1500) cut(); run = { a: d.a, c: d.c, s, d }; } } put(); cut(); }
   // quays: bollards and chain-like rails, bridges: stone parapets
-  for (const bl of MAP.blocks) if (bl.r === 4) for (const z of [CANAL.z0 - 0.15, CANAL.z1 + 0.15]) { for (let x = bl.x0; x < bl.x1 - 1; x += 12) railing(b, [x, CANAL.quay, z], [Math.min(bl.x1, x + 12), CANAL.quay, z], 0.9, 3); }
+  for (const bl of MAP.blocks) if (bl.r === 4) for (const z of [CANAL.z0 - 0.15, CANAL.z1 + 0.15]) { for (let x = bl.x0; x < bl.x1 - 1; x += 12) { railing(b, [x, CANAL.quay, z], [Math.min(bl.x1, x + 12), CANAL.quay, z], 0.9, 3); cut(); } }
 }
-export function bridges(b) {
-  for (let i = 0; i < 6; i++) { const x = X[i], h = z => T.nsHeight(i, 4, z), z0 = CANAL.z0 - 0.4, z1 = CANAL.z1 + 0.4, mid = (z0 + z1) / 2, n = 12;
+export function bridges(b, cut = () => {}) {
+  for (let i = 0; i < 6; i++) { cut(); const x = X[i], h = z => T.nsHeight(i, 4, z), z0 = CANAL.z0 - 0.4, z1 = CANAL.z1 + 0.4, mid = (z0 + z1) / 2, n = 12;
     for (const s of [-1, 1]) { const xo = x + s * 9; b.col(0xb09c80, C.ASHLAR);
       for (let k = 0; k < n; k++) { const p = z0 + (z1 - z0) * k / n, q = z0 + (z1 - z0) * (k + 1) / n, arch = z => { const u = (z - mid) / ((z1 - z0) / 2 - 0.5); return Math.abs(u) >= 1 ? 0 : CANAL.y + 3.3 * Math.sqrt(1 - u * u); }; wall(b, [xo, p], [xo, q], Math.max(-0.2, arch(p)), Math.max(-0.2, arch(q)), h(p) + KERB, h(q) + KERB, s, 0); }
       for (let k = 0; k < n + 4; k++) { const p = z0 - 1.6 + (z1 - z0 + 3.2) * k / (n + 4), q = z0 - 1.6 + (z1 - z0 + 3.2) * (k + 1) / (n + 4), a = x + s * 8.68, c = x + s * 9.02, lo = Math.min(a, c), hi = Math.max(a, c), yp = h(p) + KERB, yq = h(q) + KERB; b.col(0xc4b193, C.STONE); wall(b, [lo, p], [lo, q], yp, yq, yp + 0.95, yq + 0.95, -1, 0); wall(b, [hi, p], [hi, q], yp - 0.4, yq - 0.4, yp + 0.95, yq + 0.95, 1, 0); b.col(0xd6c6a8, C.STONE); b.quad([lo - 0.06, yq + 0.97, q], [hi + 0.06, yq + 0.97, q], [hi + 0.06, yp + 0.97, p], [lo - 0.06, yp + 0.97, p]); }
@@ -119,8 +119,8 @@ export function bridges(b) {
   }
 }
 /** park paths as ribbons over the lawn */
-export function paths(b) {
-  const g = T.groundAt; for (const p of MAP.paths) for (let k = 1; k < p.length; k++) {
+export function paths(b, cut = () => {}) {
+  const g = T.groundAt; for (const p of MAP.paths) for (let k = 1; k < p.length; k++) { if (k === 1) cut();
     const [x0, z0] = p[k - 1], [x1, z1] = p[k], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.3) continue; const n = Math.max(1, Math.ceil(L / 1.1)), ux = (x1 - x0) / L, uz = (z1 - z0) / L, w = 1.15; if (![0.15, 0.5, 0.85].some(t => T.surfaceAt(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t) === 'grass')) continue;
     for (let i = 0; i < n; i++) { const a = [x0 + ux * L * i / n, z0 + uz * L * i / n], c = [x0 + ux * L * (i + 1) / n, z0 + uz * L * (i + 1) / n], m = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2]; if (T.surfaceAt(...m) !== 'grass') continue; const ya = g(...a), yc = g(...c), steep = Math.abs(yc - ya) / (L / n) > 0.24;
       const q = (pt, s) => [pt[0] - uz * w * s, 0, pt[1] + ux * w * s];

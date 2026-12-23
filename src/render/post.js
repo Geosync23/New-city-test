@@ -63,7 +63,9 @@ export function createPost(renderer) {
     comp.defines = { ...(q.ao ? { AO: 1 } : {}), ...(q.tilt ? { TILT: 1 } : {}) }; comp.needsUpdate = true;
   }
   const run = (m, target) => { quad.material = m; renderer.setRenderTarget(target); renderer.render(qs, cam); };
+  const B = t => t ? t.width * t.height : 0;
   return {
+    /** rough size of the render targets */ bytes: () => B(rt) * (q.type === THREE.HalfFloatType ? 8 : 4) * (1 + q.samples) + B(rt) * 4 * Math.max(1, q.samples) + pyr.reduce((a, p) => a + B(p) * 4, 0) + B(aoRT) * 4,
     TIERS, comp, get target() { return rt; }, get size() { return [rt.width, rt.height]; },
     setTier(name) { q = TIERS[name] || TIERS.high; build(); return q; },
     resize(w, h) { if (w === W && h === H) return; W = w; H = h; build(); },

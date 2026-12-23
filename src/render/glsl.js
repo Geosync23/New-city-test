@@ -7,7 +7,7 @@ export const U = {
   uSunDir: { value: new THREE.Vector3(-0.42, 0.56, 0.8).normalize() }, uNight: { value: 0 }, uLit: { value: 0.12 },
   uHor: col(), uHorS: col(), uMid: col(), uMidS: col(), uZen: col(), uGlow: col(), uCloud: col(), uCloudD: col(), uStars: { value: 0 },
   uFogCol: col(), uFogSun: col(), uFog: v4(150, 900, 0.0, 1), uFocus: v3(),
-  uFar: { value: null }, uFarM: { value: new THREE.Matrix4() }, uFarOn: { value: 0 },
+  uFar: { value: null }, uFarM: { value: new THREE.Matrix4() }, uFarOn: { value: 0 }, uNear: { value: null }, uNearM: { value: new THREE.Matrix4() }, uNearOn: { value: 0 },
   uLamp: { value: null }, uLampK: { value: 0 }, uLampC: { value: new THREE.Color(1.0, 0.62, 0.28) }, uIn: { value: new THREE.Color(1.0, 0.80, 0.58) }, uInK: { value: 1.0 },
   uBld: { value: null },
   uCutR: v4(0, 0, 0, 0), uCutY: v4(0, 0, 0, 0), uPivot: v3(), uCone: { value: 0 }, uCamH: { value: new THREE.Vector2(0.7, 0.7) }, uHall: v4(1, 0, 0, 0), uStage: { value: new THREE.Color(1, 0.85, 0.62) },
@@ -43,9 +43,14 @@ vec3 dlFog(vec3 col, vec3 wp){
 }
 `;
 export const FAR = /* glsl */`
-uniform highp sampler2DShadow uFar; uniform mat4 uFarM; uniform float uFarOn;
+uniform highp sampler2DShadow uFar, uNear; uniform mat4 uFarM, uNearM; uniform float uFarOn, uNearOn; float dlFarOnly(vec3 wp, vec3 n);
 float dlFar(vec3 wp, vec3 n){
-  if(uFarOn < 0.5) return 1.0; vec3 c = (uFarM*vec4(wp + n*0.45, 1.0)).xyz; if(c.x<0.0||c.x>1.0||c.y<0.0||c.y>1.0||c.z>1.0) return 1.0;
+  if(uFarOn < 0.5) return 1.0; float nk = 0.0, ns = 1.0;
+  if(uNearOn > 0.0){ vec3 c = (uNearM*vec4(wp + n*0.07, 1.0)).xyz; vec2 e = abs(c.xy-0.5); nk = smoothstep(0.5, 0.46, max(e.x,e.y)); if(nk > 0.0){ c.z -= 0.0010; float t = 0.85*uNearOn; ns = 0.25*(texture(uNear, c+vec3(-t,-t*0.4,0.)) + texture(uNear, c+vec3(t*0.4,-t,0.)) + texture(uNear, c+vec3(t,t*0.4,0.)) + texture(uNear, c+vec3(-t*0.4,t,0.))); if(nk > 0.999) return ns; } }
+  return mix(dlFarOnly(wp, n), ns, nk);
+}
+float dlFarOnly(vec3 wp, vec3 n){
+  vec3 c = (uFarM*vec4(wp + n*0.45, 1.0)).xyz; if(c.x<0.0||c.x>1.0||c.y<0.0||c.y>1.0||c.z>1.0) return 1.0;
   c.z -= 0.0007; const float t = 0.9/2048.0;
   return 0.25*(texture(uFar, c+vec3(-t,-t*0.4,0.)) + texture(uFar, c+vec3(t*0.4,-t,0.)) + texture(uFar, c+vec3(t,t*0.4,0.)) + texture(uFar, c+vec3(-t*0.4,t,0.)));
 }
@@ -80,7 +85,7 @@ bool dlCut(vec3 wp, float flag){
   return false;
 }
 `;
-const NAMES = ['uNoise', 'uSunDir', 'uHor', 'uHorS', 'uMid', 'uMidS', 'uZen', 'uGlow', 'uCloud', 'uCloudD', 'uFogCol', 'uFogSun', 'uFog', 'uFocus', 'uFar', 'uFarM', 'uFarOn', 'uLamp', 'uLampK', 'uLampC', 'uIn', 'uInK', 'uCutR', 'uCutY', 'uPivot', 'uCone', 'uCamH', 'uTime', 'uNight', 'uHall', 'uStage'];
+const NAMES = ['uNoise', 'uSunDir', 'uHor', 'uHorS', 'uMid', 'uMidS', 'uZen', 'uGlow', 'uCloud', 'uCloudD', 'uFogCol', 'uFogSun', 'uFog', 'uFocus', 'uFar', 'uFarM', 'uFarOn', 'uNear', 'uNearM', 'uNearOn', 'uLamp', 'uLampK', 'uLampC', 'uIn', 'uInK', 'uCutR', 'uCutY', 'uPivot', 'uCone', 'uCamH', 'uTime', 'uNight', 'uHall', 'uStage'];
 export const shared = () => pick(...NAMES);
 const LIGHT = 'getDirectionalLightInfo( directionalLight, directLight );';
 export const sunHook = f => f.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(LIGHT, LIGHT + ' directLight.color *= dlFar(dlW, dlNW);'));

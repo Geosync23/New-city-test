@@ -14,7 +14,7 @@ export function outer(x, z) {
   const k = Math.abs(z - 120), road = S((19 - k) / 8) * S((334 - Math.abs(x)) / 3); if (Math.abs(x) > L) h += (4.2 - h) * road; // cutting for the railway and the road
   const u = z * L / (L + Math.max(0, Math.abs(x) - L)), ca = Math.abs(x) > L ? S((Math.abs(u - 157.5) < 6.6 ? 1 : 0)) : 0; if (ca && h > -1) h = -1; return h;
 }
-export function createScenery({ mesh, casters }) {
+export function createScenery({ mega }) {
   const b = new Builder(), r = rng(21), P = []; const add = v => P.push(v); for (let k = 0; k <= 40; k++) add(-L + 2 * L * k / 40); for (const v of [64, 69, 73, 78, 83, 87, 92, 100, 111, 129, 140, 150.8, 151.2, 157.5, 163.8, 164.2]) add(v); P.sort((p, q) => p - q);
   const R = [0, 5, 12, 22, 36, 55, 80, 112, 116, 122, 150, 200, 270, 360, 480, 640, 860];
   const sides = [(u, d) => [u * (L + d) / L, -(L + d)], (u, d) => [(L + d), u * (L + d) / L], (u, d) => [-u * (L + d) / L, (L + d)], (u, d) => [-(L + d), -u * (L + d) / L]];
@@ -32,12 +32,13 @@ export function createScenery({ mesh, casters }) {
     if (f < 5) { b.col([0x8a4a38, 0x5e6a70, 0x7a5a44][Math.floor(r() * 3)], C.TILE); const W = w / 2 + 0.4, Dd = dp / 2 + 0.4, p = H + 2.8; b.quad([-W, H, Dd], [W, H, Dd], [W, p, 0], [-W, p, 0]); b.quad([W, H, -Dd], [-W, H, -Dd], [-W, p, 0], [W, p, 0]); b.col(0xe0d0b4, C.STONE); b.tri([w / 2, H, dp / 2], [w / 2, H, -dp / 2], [w / 2, p - 0.2, 0]); b.tri([-w / 2, H, -dp / 2], [-w / 2, H, dp / 2], [-w / 2, p - 0.2, 0]); } else { b.col(0x8c867c, C.ROOF).box(0, H, 0, w + 0.4, 0.5, dp + 0.4); b.col(0x8a5f3f, C.WOOD).cyl(0, H + 1.5, 0, 1.4, 1.3, 2.4, 7); } b.pop();
   }
   b.bld = [0, 0, 0, 0]; for (let k = 0; k < 1500; k++) { const a = r() * 6.283, d = 10 + r() * r() * 420, m = Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), x = Math.cos(a) / m * (L + d) + (r() - 0.5) * 9, z = Math.sin(a) / m * (L + d) + (r() - 0.5) * 9; if (Math.max(Math.abs(x), Math.abs(z)) < L + 6 || Math.abs(z - 120) < 21 || houses.some(h => Math.abs(h[0] - x) < 9 && Math.abs(h[1] - z) < 9)) continue; const y = outer(x, z); if (y < 2.6) continue; const s = 2.2 + r() * 1.8; b.col([0x5f7a34, 0x7d9240, 0xc0902c, 0xb0602a, 0x4f6f3a, 0x9a9a36][Math.floor(r() * 6)], C.LEAF); b.blob(x, y + s * 1.15, z, s, s * 1.05, s, r, 0.16, 0); }
+  mega.split(b, 150, { cast: 0, town: 0, open: 1 }); b.clear();
   // road and tunnel portals
   b.col(0x68625c, C.ASPHALT); b.ground(214, 114.5, 334, 125.5, 4.8); b.col(0xc9bca6, C.PAVER); b.ground(214, 111, 334, 114.5, 4.94); b.ground(214, 125.5, 334, 129, 4.94); b.col(0xe0b552, C.PAINT); for (let x = 217; x < 330; x += 4.4) b.ground(x, 119.91, x + 2.2, 120.09, 4.83);
   for (const s of [-1, 1]) { b.push(s * 332, 0, 120, s > 0 ? -Math.PI / 2 : Math.PI / 2); b.col(0xa5927a, C.ASHLAR); b.box(-13, 2, -4, 14, 22, 8, 'xXzZY'); b.box(13, 2, -4, 14, 22, 8, 'xXzZY'); b.box(0, 17.2, -4, 13, 6.8, 8, 'xXzZYy'); b.box(0, 9.2, -4, 13, 1.4, 8, 'xXzZYy'); b.col(0xc9b99c, C.STONE); b.box(0, 24, -3.8, 41, 1, 8.8, 'xXzZYy'); b.box(0, 16.6, 0.2, 14, 0.9, 0.7, 'xXYyZ'); b.col(0x0c0b0b, C.MATTE); b.quad([-6.5, 2, -3], [6.5, 2, -3], [6.5, 17.2, -3], [-6.5, 17.2, -3]); b.pop(); }
   // edge parapet of the playable town
   b.col(0xbfae92, C.ASHLAR); const G = T.groundAt; for (const f of sides) for (let i = 0; i < 107; i++) { const u0 = -L + 4 * i, u1 = u0 + 4, p = f(u0, 0), q = f(u1, 0), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (Math.abs(m[0]) > 200 && (Math.abs(m[1] - 157.5) < 9 || m[0] > 0 && Math.abs(m[1] - 120) < 6)) continue; const yp = G(...p), yq = G(...q); for (const [o, sgn] of [[-0.18, -1], [0.18, 1]]) { const P0 = f(u0, o), Q0 = f(u1, o), a = [P0[0], yp - 0.1 - (sgn > 0 ? 3 : 0), P0[1]], c = [Q0[0], yq - 0.1 - (sgn > 0 ? 3 : 0), Q0[1]], d = [Q0[0], yq + 0.95, Q0[1]], e = [P0[0], yp + 0.95, P0[1]]; sgn > 0 ? b.quad(c, a, e, d) : b.quad(a, c, d, e); } const A = f(u0, 0.24), B = f(u1, 0.24), Cc = f(u1, -0.24), Dd = f(u0, -0.24); b.col(0xd6c6a8, C.STONE).quad([B[0], yq + 0.97, B[1]], [A[0], yp + 0.97, A[1]], [Dd[0], yp + 0.97, Dd[1]], [Cc[0], yq + 0.97, Cc[1]]); b.col(0xbfae92, C.ASHLAR); }
-  mesh(b, { shadow: false }); mesh(water, { shadow: false }); const v = new Builder(); viaduct(v); casters.push(mesh(v)); return {};
+  mega.split(b, 90, { cast: 0 }); mega.split(water, 200, { cast: 0, open: 1 }); const v = new Builder(); viaduct(v); mega.split(v, 44, { cast: 1 }); return {};
 }
 function viaduct(b) {
   const iron = 0x3f5a52, ry = MAP.rail.y; b.col(iron, C.METAL); const st = MAP.buildings.filter(h => h.open);

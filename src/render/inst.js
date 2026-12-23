@@ -14,5 +14,7 @@ export class Batch {
   yaw(x, y, z, a, s = 1, color, seed) { this.put(x, y, z, s, 0, Math.sin(a / 2), 0, Math.cos(a / 2), color, seed); }
   end() { this.g.instanceCount = this.n; this.mesh.visible = this.n > 0; if (this.n) for (const a of [this.pos, this.rot, this.col]) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; } }
 }
+/** draws into the moving shadow map only */
+let ghost = null; export function shadowOnly(b) { b.mesh.material = ghost || (ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); b.mesh.castShadow = true; b.mesh.onBeforeShadow = () => { b.g.instanceCount = b.n; }; b.mesh.onBeforeRender = () => { b.g.instanceCount = 0; }; return b; }
 const E = new THREE.Euler(0, 0, 0, 'YXZ'), Q = new THREE.Quaternion();
 export const quat = (yaw, pitch = 0, roll = 0) => Q.setFromEuler(E.set(pitch, yaw, roll));

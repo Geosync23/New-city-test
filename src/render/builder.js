@@ -4,7 +4,7 @@ import * as THREE from 'three';
 const tmpC = new THREE.Color();
 /** material codes understood by materials/cityMaterial.js */
 export const C = { MATTE: 0, BRICK: 1, WINDOW: 2, SHOP: 3, LEAF: 4, METAL: 5, STONE: 6, FACADE: 7, ASPHALT: 8, PAVER: 9, GRASS: 10, ROOF: 11,
-  CLOTH: 12, WATER: 13, DIRT: 14, PAINT: 15, LAMP: 16, WOOD: 17, CORR: 18, TILE: 19, COURT: 20 };
+  CLOTH: 12, WATER: 13, DIRT: 14, PAINT: 15, LAMP: 16, WOOD: 17, CORR: 18, TILE: 19, COURT: 20, FAR: 32 };
 
 export class Builder {
   constructor() {
@@ -123,20 +123,30 @@ export class Builder {
     for (const f of g.f) this.i.push(base + f[0], base + f[1], base + f[2]);
     return this;
   }
+  clear() { this.p = []; this.n = []; this.c = []; this.uv = []; this.b = []; this.i = []; return this; }
   get tris() { return this.i.length / 3; }
+  /** [position, aN, aCol, aUV, aB, index] as typed arrays */
+  typed(p = new Float32Array(this.p)) { const B = new Uint8Array(this.b.length); for (let i = 0; i < B.length; i += 4) { B[i] = this.b[i]; B[i + 1] = this.b[i + 1]; B[i + 2] = this.b[i + 2]; B[i + 3] = Math.abs(this.b[i + 3]) % 251; } return [p, new Int8Array(this.n), new Uint8Array(this.c), new Float32Array(this.uv), B, new Uint32Array(this.i)]; }
   geometry() {
-    const g = new THREE.BufferGeometry(), n = this.p.length / 3;
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3));
-    g.setAttribute('aN', new THREE.BufferAttribute(new Int8Array(this.n), 4, true));
-    g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(this.c), 4, true));
-    g.setAttribute('aUV', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
-    g.setAttribute('aB', new THREE.BufferAttribute(new Int16Array(this.b), 4));
+    const g = new THREE.BufferGeometry(), n = this.p.length / 3, [p, nn, c, uv, B] = this.typed();
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aN', new THREE.BufferAttribute(nn, 4, true)); g.setAttribute('aCol', new THREE.BufferAttribute(c, 4, true)); g.setAttribute('aUV', new THREE.BufferAttribute(uv, 2)); g.setAttribute('aB', new THREE.BufferAttribute(B, 4));
     g.setAttribute('normal', g.attributes.aN);   // same buffer: stops three from forcing flat shading
     g.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(this.i) : new Uint16Array(this.i), 1));
     return g;
   }
 }
 
+/** same model without its small parts, for the middle distance */
+export function coarse(b, min = 0.16) {
+  const box = b.box, rbox = b.rbox, cyl = b.cyl, blob = b.blob, loft = b.loft, tiny = (w, h, d) => { const s = [w, h, d].map(Math.abs).sort((p, q) => q - p); return s[0] < min * 2 || s[1] < min * 0.55; };
+  b.box = function (x, y, z, w, h, d, f, a) { if (tiny(w, h, d)) return this; return box.call(this, x, y, z, w, h, d, f, a); };
+  b.rbox = function (x, y, z, w, h, d, r, bottom) { if (tiny(w, h, d)) return this; return r > 0.1 && Math.max(w, d) > 1 ? rbox.call(this, x, y, z, w, h, d, r, bottom) : box.call(this, x, y, z, w, h, d, bottom ? 'xXzZyY' : 'xXzZY'); };
+  b.cyl = function (x, y, z, r0, r1, h, seg = 10, t, u) { if (tiny(r0 * 2, h, r0 * 2)) return this; return cyl.call(this, x, y, z, r0, r1, h, Math.min(seg, r0 > 1 ? 14 : 6), t, u); };
+  b.blob = function (x, y, z, a, c, d, r, q, det, s) { if (Math.max(a, c, d) < min) return this; return blob.call(this, x, y, z, a, c, d, r, q, Math.min(det ?? 1, Math.max(a, c, d) > 0.7 ? 1 : 0), s); };
+  b.loft = function (S, seg = 14) { return loft.call(this, S, Math.min(seg, 10)); };
+  const beam = b.beam; b.beam = function (p, q, w, d = w) { return Math.max(w, d) < min * 0.4 ? this : beam.call(this, p, q, w, d); }; const rod = b.rod; b.rod = function (p, q, r, s, r2, c) { return r < min * 0.22 ? this : rod.call(this, p, q, r, Math.min(s || 6, 5), r2, c); };
+  return b;
+}
 const icoCache = [];
 function ico(detail) {
   if (icoCache[detail]) return icoCache[detail];

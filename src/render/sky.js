@@ -28,10 +28,10 @@ export function createSky(renderer, scene) {
   dome.frustumCulled = false; dome.renderOrder = 4; dome.matrixAutoUpdate = false; scene.add(dome);
   const sun = new THREE.DirectionalLight(0xffffff, 1), hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   sun.castShadow = true; sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2; scene.add(sun, sun.target, hemi);
-  const dir = U.uSunDir.value, farCam = new THREE.OrthographicCamera(-300, 300, 300, -300, 10, 1200), farMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, colorWrite: false }), farScene = new THREE.Scene(); let farRT = null;
+  const dir = U.uSunDir.value, farCam = new THREE.OrthographicCamera(-300, 300, 300, -300, 10, 1200); let farRT = null;
   const lerp = (a, b, t) => a + (b - a) * t, L = THREE.LinearSRGBColorSpace, set = (u, a, b, t) => u.value.setRGB(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), L);
   const S = { night: 0 };
-  function hour(h) {
+  function hour(h, moveSun = true) {
     h = ((h % 24) + 24) % 24; let i = 0; while (i < K.length - 1 && K[i + 1][0] <= h) i++; const a = K[i], b = K[(i + 1) % K.length], w = (b[0] - a[0] + 24) % 24 || 24, t = Math.min(1, (h - a[0]) / w);
     set(U.uHor, a[1], b[1], t); set(U.uHorS, a[2], b[2], t); set(U.uMid, a[3], b[3], t); set(U.uMidS, a[4], b[4], t); set(U.uZen, a[5], b[5], t); set(U.uGlow, a[6], b[6], t);
     const mix = (k, m) => [0, 1, 2].map(j => lerp(a[k][j], b[k][j], t) * m); sun.color.setRGB(...mix(7, 1), L); hemi.color.setRGB(...mix(8, 1.5), L); hemi.groundColor.setRGB(...mix(9, 1.5), L);
@@ -39,6 +39,7 @@ export function createSky(renderer, scene) {
     const cl = Math.max(0.08, 1 - n), s = U.uHorS.value, o = U.uHor.value; U.uCloud.value.setRGB(s.r * 0.5 + 0.62 * cl, s.g * 0.5 + 0.52 * cl, s.b * 0.5 + 0.48 * cl, L); U.uCloudD.value.setRGB(o.r * 0.6 + 0.08 * cl, o.g * 0.62 + 0.10 * cl, o.b * 0.66 + 0.2 * cl, L);
     U.uLampK.value = Math.max(0, Math.min(1, (n - 0.15) / 0.5)) * 2.4; U.uInK.value = lerp(0.95, 0.78, n);
     // sun from the east over the south to the west; at night a moon from the south-east
+    if (!moveSun) { S.night = n; return; }
     const day = h > 5.8 && h < 19.6; let az, el; if (day) { const p = (h - 5.8) / 13.8; az = lerp(-0.12, Math.PI + 0.12, p); el = Math.max(0.10, Math.sin(p * Math.PI) * 0.93); } else { const p = ((h - 19.6 + 24) % 24) / 10.2; az = lerp(0.5, 2.3, p); el = 0.55 + 0.3 * Math.sin(p * Math.PI); }
     dir.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el) + 0.12).normalize();
     sun.intensity = Math.max(0, day ? Math.min(1, (h - 5.8) * 2.2, (19.6 - h) * 2.2) : Math.min(1, ((h - 19.6 + 24) % 24) * 2, ((5.8 - h + 24) % 24) * 2)); S.night = n;
@@ -50,13 +51,17 @@ export function createSky(renderer, scene) {
     sun.target.position.set(0, 0, 0).addScaledVector(x, a).addScaledVector(y, b).addScaledVector(z, d); sun.position.copy(sun.target.position).addScaledVector(dir, 140);
     if (c.right !== r) { c.left = c.bottom = -r; c.right = c.top = r; c.near = 20; c.far = 300; c.updateProjectionMatrix(); } sun.updateMatrixWorld(); sun.target.updateMatrixWorld();
   }
-  /** whole town into one depth map; called now and then as the sun moves */
-  function far(meshes, size = 2048) {
-    if (!farRT) { farRT = new THREE.WebGLRenderTarget(size, size, { generateMipmaps: false }); const dt = farRT.depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedIntType); dt.compareFunction = THREE.LessEqualCompare; dt.minFilter = dt.magFilter = THREE.LinearFilter; }
-    farCam.position.copy(dir).multiplyScalar(560); farCam.position.y += 15; farCam.lookAt(0, 15, 0); farCam.updateMatrixWorld();
-    if (!farScene.children.length) { farScene.matrixAutoUpdate = false; for (const m of meshes) { const c = new THREE.Mesh(m.geometry, farMat); c.frustumCulled = false; c.matrixAutoUpdate = false; farScene.add(c); } }
-    const old = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(farRT); renderer.clear(); renderer.render(farScene, farCam); renderer.setRenderTarget(old); renderer.shadowMap.autoUpdate = au;
-    U.uFar.value = farRT.depthTexture; U.uFarOn.value = 1; U.uFarM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(farCam.projectionMatrix).multiply(farCam.matrixWorldInverse);
+  // ---- fixed shadows: one map of the whole town, one sharp map around the view; both are kept until the sun or the view has moved on
+  const mkRT = size => { const rt = new THREE.WebGLRenderTarget(size, size, { generateMipmaps: false }), dt = rt.depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedIntType); dt.compareFunction = THREE.LessEqualCompare; dt.minFilter = dt.magFilter = THREE.LinearFilter; return rt; };
+  const nearCam = new THREE.OrthographicCamera(-40, 40, 40, -40, 10, 420), bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1); let nearRT = null;
+  const depthPass = (rt, scene2, cam) => { const old = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene2, cam); renderer.setRenderTarget(old); renderer.shadowMap.autoUpdate = au; };
+  function far(scene2, size = 2048) {
+    if (!farRT || farRT.width !== size) { farRT?.depthTexture.dispose(); farRT?.dispose(); farRT = mkRT(size); } farCam.position.copy(dir).multiplyScalar(560); farCam.position.y += 15; farCam.lookAt(0, 15, 0); farCam.updateMatrixWorld();
+    depthPass(farRT, scene2, farCam); U.uFar.value = farRT.depthTexture; U.uFarOn.value = 1; U.uFarM.value.copy(bias).multiply(farCam.projectionMatrix).multiply(farCam.matrixWorldInverse);
   }
-  return { dome, sun, hemi, hour, near, far, state: S };
+  function fixed(scene2, f, r, size) {
+    if (!nearRT || nearRT.width !== size) { nearRT?.depthTexture.dispose(); nearRT?.dispose(); nearRT = mkRT(size); } nearCam.left = nearCam.bottom = -r; nearCam.right = nearCam.top = r; nearCam.updateProjectionMatrix(); nearCam.position.copy(f).addScaledVector(dir, 200); nearCam.lookAt(f); nearCam.updateMatrixWorld();
+    depthPass(nearRT, scene2, nearCam); U.uNear.value = nearRT.depthTexture; U.uNearOn.value = 1 / size; U.uNearM.value.copy(bias).multiply(nearCam.projectionMatrix).multiply(nearCam.matrixWorldInverse);
+  }
+  return { dome, sun, hemi, hour, near, far, fixed, nearCam, farCam, state: S };
 }
