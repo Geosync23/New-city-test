@@ -14,7 +14,7 @@ export const JOBS = [
   ['carpenter', 'theatre', 'carpenter', 4, 7.6, 16.2, 14, 'stage carpenter'], ['sewer', 'theatre', 'sewer', 3, 8.5, 17, 13, 'wardrobe maker'], ['cleaner', 'theatre', 'cleaner', 3, 7, 12.5, 10, 'theatre cleaner'], ['ticket', 'theatre', 'clerk', 2, 11, 20.2, 11, 'box office clerk'], ['cloak', 'theatre', 'usher', 2, 17.4, 23.4, 11, 'cloakroom attendant'],
   ['usher', 'theatre', 'usher', 4, 17.3, 23, 11, 'usher'], ['dancer', 'theatre', 'dancer', 7, 9.8, 22.5, 14, 'dancer'], ['musician', 'theatre', 'musician', 11, 15.8, 22.5, 15, 'orchestra musician'], ['conductor', 'theatre', 'conductor', 1, 15.4, 22.5, 20, 'conductor'], ['stagehand', 'theatre', 'stagehand', 3, 13.5, 23, 13, 'stagehand'], ['lights', 'theatre', 'stagehand', 2, 15, 22.6, 13, 'follow-spot operator'], ['director', 'theatre', 'office', 1, 9.8, 22.5, 18, 'director'], ['barkeep', 'theatre', 'barista', 1, 17.4, 22.6, 11, 'bar keeper'],
   ['nightporter', 'tower', 'concierge', 1, 21.8, 30.2, 12, 'night porter'],
-  ['busdriver', 'bus', 'driver', 3, 5, 14, 14, 'bus driver'], ['busdriver', 'bus', 'driver', 3, 13.6, 23.4, 14, 'bus driver'], ['cabbie', 'cab', 'driver', 2, 5.5, 15, 12, 'cab driver'], ['cabbie', 'cab', 'driver', 2, 14.5, 24.4, 12, 'cab driver'],
+  ['busdriver', 'bus', 'driver', 3, 5, 14, 14, 'bus driver'], ['busdriver', 'bus', 'driver', 3, 13.6, 23.4, 14, 'bus driver'], ['cabbie', 'cab', 'driver', 3, 5.5, 15, 12, 'cab driver'], ['cabbie', 'cab', 'driver', 3, 14.5, 24.4, 12, 'cab driver'],
   ['gardener', 'street', 'gardener', 3, 7, 15, 12, 'gardener'], ['sweeper', 'street', 'cleaner', 2, 6, 14, 11, 'street sweeper'], ['busker', 'street', 'musician', 2, 10, 18, 0, 'street musician'],
   ['teacher', 'school', 'office', 4, 7.8, 15, 15, 'teacher'],
 ];

@@ -9,8 +9,8 @@ export const say = (p, doing, why) => { p.doing = doing; if (why !== undefined) 
 export function placeAt(sim, p, x, y, z, yaw, node, place) { p.x = x; p.y = y; p.z = z; if (yaw != null) p.yaw = yaw; if (node != null) p.node = node; p.nx = -1; if (place != null) p.place = place; }
 export function release(sim, p) { if (p.hold >= 0) { if (sim.S.spotBy[p.hold] === p.id) sim.S.spotBy[p.hold] = -1; p.hold = -1; } p.seat = 0; }
 export function claim(sim, p, i) { release(sim, p); sim.S.spotBy[i] = p.id; p.hold = i; }
-export const free = (sim, s) => sim.S.spotBy[s.i] < 0;
-export function pickFree(sim, b, kind, p, near) { const l = sim.city.of(b, kind); if (!l.length) return null; let best = null, bd = 1e9; const o = sim.R.i(l.length); for (let k = 0; k < l.length; k++) { const s = l[(k + o) % l.length]; if (sim.S.spotBy[s.i] >= 0 && sim.S.spotBy[s.i] !== p?.id) continue; if (!near) return s; const d = Math.hypot(s.x - p.x, s.z - p.z) + Math.abs(s.y - p.y) * 2; if (d < bd) { bd = d; best = s; } } return best; }
+export const free = (sim, s) => sim.S.spotBy[s.i] === -1;
+export function pickFree(sim, b, kind, p, near) { const l = sim.city.of(b, kind); if (!l.length) return null; let best = null, bd = 1e9; const o = sim.R.i(l.length); for (let k = 0; k < l.length; k++) { const s = l[(k + o) % l.length]; if (sim.S.spotBy[s.i] !== -1 && sim.S.spotBy[s.i] !== p?.id) continue; if (!near) return s; const d = Math.hypot(s.x - p.x, s.z - p.z) + Math.abs(s.y - p.y) * 2; if (d < bd) { bd = d; best = s; } } return best; }
 export const HOOK = { drop: null };
 export function interrupt(sim, p) { if (p.lift >= 0 || p.veh >= 0 || p.crate || p.hands) return false; leaveQueue(sim, p); HOOK.drop?.(sim, p); p.q.length = 0; p.st = null; p.prop = 0; p.anim = A.idle; p.speed = 0; return true; }
 
@@ -66,8 +66,8 @@ export function qPos(spot, k) { const s = Math.sin(spot.yaw), c = Math.cos(spot.
 
 export const OPS = {
   go(sim, p, [, i], dt) {
-    const s = sim.city.spots[i]; if (!p.st) { p.st = {}; const by = sim.S.spotBy[i]; if (by >= 0 && by !== p.id && !s.sight) { const o = pickFree(sim, s.b, s.kind, p); if (o) { p.q[0] = ['go', o.i]; p.st = null; return false; } p.st = null; p.st = { wt: 0 }; } else if (!s.multi) claim(sim, p, i); else release(sim, p); }
-    if (p.st.wt >= 0) { p.st.wt += dt; p.anim = A.idle; p.speed = 0; if (sim.S.spotBy[i] < 0) { p.st = null; return false; } if (p.st.wt > 12) { sim.S.stat.taken++; p.st = {}; } return false; }
+    const s = sim.city.spots[i]; if (!p.st) { p.st = {}; const by = sim.S.spotBy[i]; if (by !== -1 && by !== p.id && !s.sight) { const o = pickFree(sim, s.b, s.kind, p); if (o) { p.q[0] = ['go', o.i]; p.st = null; return false; } p.st = null; p.st = { wt: 0 }; } else if (!s.multi) claim(sim, p, i); else release(sim, p); }
+    if (p.st.wt >= 0) { p.st.wt += dt; p.anim = A.idle; p.speed = 0; if (sim.S.spotBy[i] === -1) { p.st = null; return false; } if (p.st.wt > 12) { sim.S.stat.taken++; p.st = {}; } return false; }
     const j = s.multi ? (p.id % 5 - 2) * .28 : 0; if (!walk(sim, p, s.node, s.x + Math.cos(s.yaw) * j, s.y, s.z - Math.sin(s.yaw) * j, dt)) return false; p.yaw = s.yaw; p.speed = 0; p.anim = A.idle; p.place = s.p; p.node = s.node; return true;
   },
   node(sim, p, [, n, x, z], dt) { if (!p.st) p.st = {}; const N = sim.city.nodes[n]; if (!walk(sim, p, n, x ?? N[0], N[1], z ?? N[2], dt)) return false; p.speed = 0; p.anim = A.idle; return true; },
