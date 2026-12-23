@@ -37,6 +37,8 @@ const FRAG = /* glsl */`
   } else if(m==4){
     vec3 w = abs(dlNW); w = w*w*w; w /= w.x+w.y+w.z; vec3 lp = dlW*0.36;
     vec4 l2 = texture2D(uAgg, lp.zy)*w.x+texture2D(uAgg, lp.xz)*w.y+texture2D(uAgg, lp.xy)*w.z; vec4 l1 = texture2D(uNoise, dlW.xz*0.21+dlW.y*0.13);
+    vec4 l3 = texture2D(uAgg, lp.zy*2.7)*w.x+texture2D(uAgg, lp.xz*2.7)*w.y+texture2D(uAgg, lp.xy*2.7)*w.z; l2 = mix(l2, l3, smoothstep(30.0, 9.0, dist)*0.75);
+    if(dist < 70.0){ float rim = abs(dot(dlNW, normalize(dlW-cameraPosition))); if(rim < 0.42*(1.0-l2.b)+0.10*l2.a) discard; }
     float s = 0.20+0.62*l2.b*(0.55+0.65*l2.a)+0.30*l1.b; col = base*(0.42+1.05*s); col = mix(col, col*vec3(1.22,1.10,0.60), smoothstep(0.5,0.8,l1.g)*0.55);
     bump = (l2.rg*2.0-1.0)*2.2; vec3 vd = normalize(dlW-cameraPosition); em = base*vec3(1.2,1.0,0.35)*pow(max(dot(vd,uSunDir),0.0),2.0)*0.35*(1.0-uNight);
     ao *= 0.55+0.75*s; ro = 0.8;

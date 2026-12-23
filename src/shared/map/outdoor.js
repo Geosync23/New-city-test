@@ -140,8 +140,10 @@ function streetFurniture(r) {
   }
   for (const s of O.busStops) prop('bus_shelter', s.x + Math.sin(s.yaw) * 1.3, s.z + Math.cos(s.yaw) * 1.3, s.yaw, { stop: s.id, y: s.y });
   // trees of the parks
-  const wood = (x0, z0, x1, z1, n, d, o) => { for (let k = 0; k < n; k++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (surfaceAt(x, z) !== 'grass' || !clearOf(x, z, d)) continue; if (O.trees.some(t => Math.hypot(t.x - x, t.z - z) < 4.2)) continue; if (o?.not?.(x, z)) continue; tree(x, z, { s: 0.9 + r() * 0.7, pine: o?.pine ? r() < o.pine : false }); } };
+  const wood = (x0, z0, x1, z1, n, d, o) => { for (let k = 0; k < n; k++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (!['grass', o?.court ? 'court' : 'grass'].includes(surfaceAt(x, z)) || !clearOf(x, z, d)) continue; if (O.trees.some(t => Math.hypot(t.x - x, t.z - z) < 4.2)) continue; if (o?.not?.(x, z)) continue; tree(x, z, { s: 0.9 + r() * 0.7, pine: o?.pine ? r() < o.pine : false }); } };
   wood(-194, -194, -51, -118, 260, 1.9, { pine: 0.35, not: (x, z) => Math.hypot(x - PEAK.x, z - PEAK.z) < 14 || Math.abs(x - PEAK.x) < 12 && z > PEAK.z && z < -150 });
   wood(-113, -97, -73, -56, 40, 1.8); wood(-30, 50, 28, 110, 70, 2.6); wood(-195, 172, 195, 195, 170, 2); 
+  for (const b of BLOCKS) if (!b.park && b.id !== 'r3c4' && b.id !== 'r2c2') { wood(b.x0 + 8, b.z0 + 8, b.x1 - 8, b.z1 - 8, 26, 2.6, { court: true });
+    let n = 0; for (let k = 0; k < 40 && n < 5; k++) { const x = b.x0 + 12 + r() * (b.x1 - b.x0 - 24), z = b.z0 + 12 + r() * (b.z1 - b.z0 - 24); if (surfaceAt(x, z) !== 'court' || !clearOf(x, z, 2.2) || O.trees.some(t => Math.hypot(t.x - x, t.z - z) < 2.5)) continue; prop(['shed', 'laundry', 'swings', 'veg', 'laundry'][n], x, z, Math.floor(r() * 4) * Math.PI / 2, n === 0 ? { solid: 'box' } : {}); n++; } }
   for (const x of [-124, -132]) for (const z of [-108, -84.5, -62]) if (Math.abs(x - serpX(z)) > serpHalf(z) + 1.6) tree(x, z, { s: 0.7 });
 }

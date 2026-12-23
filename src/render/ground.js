@@ -4,7 +4,7 @@ import { MAP } from '../shared/map.js';
 import * as T from '../shared/map/terrain.js';
 Object.assign(C, { BOARDS: 21, CHECKER: 22, MARBLE: 23, CARPET: 24, PAPER: 25, TILES: 26, DRAPE: 27, MIRROR: 28, SCREEN: 29, ROCK: 30, ASHLAR: 31 });
 const { X, Z, HALF, ROAD, KERB, SERP, H, CANAL } = T;
-export const COL = { road: 0x68625c, pave: 0xc9bca6, kerb: 0xb3a895, grass: 0x7d9440, path: 0xcdb894, court: 0xa6977f, yard: 0x8f8a82, wall: 0xa5927a, quay: 0x9d9382, iron: 0x2b3336, yellow: 0xe0b552, white: 0xe9e2d2 };
+export const COL = { road: 0x68625c, pave: 0xc9bca6, kerb: 0xb3a895, grass: 0x74873f, path: 0xcdb894, court: 0xa6977f, yard: 0x8f8a82, wall: 0xa5927a, quay: 0x9d9382, iron: 0x2b3336, yellow: 0xe0b552, white: 0xe9e2d2 };
 
 /** ground quad with a height function, split along both axes */
 export function drape(b, x0, z0, x1, z1, h, sx = 2, sz = sx, lift = 0, ao) {
@@ -33,7 +33,7 @@ export function railing(b, p, q, h = 0.95, posts = 1.5) { // p,q = [x,y,z] on th
   b.col(COL.iron, C.METAL); b.beam(at(0, h), at(1, h), 0.07, 0.05); b.beam(at(0, h * 0.55), at(1, h * 0.55), 0.03); b.beam(at(0, 0.14), at(1, 0.14), 0.03);
   const n = Math.max(1, Math.round(L / posts)); for (let k = 0; k <= n; k++) { const a = at(k / n, 0); b.box(a[0], a[1], a[2], 0.06, h + 0.04, 0.06, 'xXzZY'); }
 }
-const surfCol = { grass: [COL.grass, C.GRASS], path: [COL.path, C.PAVER], court: [COL.court, C.DIRT], yard: [COL.yard, C.ASPHALT], stairs: [COL.path, C.STONE], water: [0x4a5a48, C.DIRT], floor: [COL.court, C.DIRT] };
+const surfCol = { grass: [COL.grass, C.GRASS], path: [COL.path, C.PAVER], court: [0x7f8547, C.GRASS], yard: [COL.yard, C.ASPHALT], stairs: [COL.path, C.STONE], water: [0x4a5a48, C.DIRT], floor: [COL.court, C.DIRT] };
 
 export function streets(b) { // all street pieces, in one batch
   const junc = (i, j) => {
