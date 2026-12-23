@@ -38,6 +38,8 @@ export const drops = []; // {x0,z0,x1,z1,yLow,yHigh,rail}
 })();
 // bridge parapets
 for (let i = 0; i < 6; i++) for (const s of [-1, 1]) for (let z = T.CANAL.z0 - 0.5; z < T.CANAL.z1 + 0.5; z += 2) { const y = T.nsHeight(i, 4, z + 1) + 0.14; solidRect({ x0: X[i] + s * 8.85 - 0.15, x1: X[i] + s * 8.85 + 0.15, z0: z, z1: z + 2 }, y - 4, y + 1, { parapet: true }); }
+// cheek walls of Cooper's Steps
+for (let k = 0; k < 4; k++) for (const s of [-1, 1]) { const L = 62 / 4, a = -116 + k * L + L * 0.36 - 0.3, b = -116 + k * L + L * 0.70 + 0.3, n = 6; for (let q = 0; q < n; q++) { const z0 = a + (b - a) * q / n, z1 = a + (b - a) * (q + 1) / n, y = groundAt(-40, z1); solidRect({ x0: X[2] + s * 4.6 - 0.3, x1: X[2] + s * 4.6 + 0.3, z0, z1 }, y - 3, groundAt(-40, z0) + 0.7, { cheek: true }); } }
 // quay edge: a low coping, open for looking at the water, not for falling in
 for (let c = 0; c < 5; c++) { const b = T.BLOCK('r4c' + c); for (const z of [T.CANAL.z0, T.CANAL.z1]) solidRect({ x0: b.x0, x1: b.x1, z0: z - 0.1, z1: z + 0.1 }, 0, T.CANAL.quay + 0.9, { quay: true }); }
 for (const [x0, z0, x1, z1] of [[-215, -215, 215, -LIMIT + 0.4], [-215, LIMIT - 0.4, 215, 215], [-215, -215, -LIMIT + 0.4, 215], [LIMIT - 0.4, -215, 215, 215]]) solidRect({ x0, z0, x1, z1 }, -50, 100, { edge: true });

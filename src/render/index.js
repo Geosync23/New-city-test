@@ -30,6 +30,7 @@ export async function createWorld(G) {
     const list = MAP.buildings.filter(h => !h.enter && h.kind !== 'landmark' && h.id !== 'markethall' && h.x > q.x0 && h.x < q.x1 && h.z > q.z0 && h.z < q.z1); if (!list.length) continue;
     const hi = new Builder(), lo = new Builder(); for (const h of list) { Tw.house(hi, h); Tw.houseFar(lo, h); } const c = { q, hi: mesh(hi), lo: mesh(lo), near: false }; c.hi.visible = false; chunks.push(c); casters.push(c.lo); await breathe(0.5 + chunks.length * 0.008, 'Raising the houses');
   }
+  { const b = new Builder(); Tw.plates(b); mesh(b, { shadow: false }); }
   { const b = new Builder(); for (const h of MAP.buildings) if (h.kind === 'landmark' || h.id === 'markethall') Tw.landmark(b, h); casters.push(mesh(b)); }
   for (const h of MAP.buildings) if (h.enter && !h.open) { const b = new Builder(); Tw.special(b, h.id); casters.push(mesh(b)); } await breathe(0.65, 'Planting trees');
   const trees = createTrees(scene), parts = [], ctx = { G, scene, group, mesh, mat, casters, sky, townMap, MAP, U };

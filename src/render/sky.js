@@ -37,7 +37,7 @@ export function createSky(renderer, scene) {
     const mix = (k, m) => [0, 1, 2].map(j => lerp(a[k][j], b[k][j], t) * m); sun.color.setRGB(...mix(7, 1), L); hemi.color.setRGB(...mix(8, 1.5), L); hemi.groundColor.setRGB(...mix(9, 1.5), L);
     set(U.uFogCol, a[10], b[10], t); set(U.uFogSun, a[11], b[11], t); const n = lerp(a[12], b[12], t); U.uNight.value = n; U.uLit.value = lerp(a[13], b[13], t); U.uStars.value = Math.max(0, n * 1.4 - 0.4);
     const cl = Math.max(0.08, 1 - n), s = U.uHorS.value, o = U.uHor.value; U.uCloud.value.setRGB(s.r * 0.5 + 0.62 * cl, s.g * 0.5 + 0.52 * cl, s.b * 0.5 + 0.48 * cl, L); U.uCloudD.value.setRGB(o.r * 0.6 + 0.08 * cl, o.g * 0.62 + 0.10 * cl, o.b * 0.66 + 0.2 * cl, L);
-    U.uLampK.value = Math.max(0, Math.min(1, (n - 0.15) / 0.5)) * 1.5; U.uInK.value = lerp(0.95, 0.78, n);
+    U.uLampK.value = Math.max(0, Math.min(1, (n - 0.15) / 0.5)) * 2.4; U.uInK.value = lerp(0.95, 0.78, n);
     // sun from the east over the south to the west; at night a moon from the south-east
     const day = h > 5.8 && h < 19.6; let az, el; if (day) { const p = (h - 5.8) / 13.8; az = lerp(-0.12, Math.PI + 0.12, p); el = Math.max(0.10, Math.sin(p * Math.PI) * 0.93); } else { const p = ((h - 19.6 + 24) % 24) / 10.2; az = lerp(0.5, 2.3, p); el = 0.55 + 0.3 * Math.sin(p * Math.PI); }
     dir.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el) + 0.12).normalize();

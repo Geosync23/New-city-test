@@ -63,7 +63,7 @@ export function planCity() {
   z('r2c2', { x0: -31, x1: 29, z0: 22, z1: 31, surf: 'path' });
   z('r2c2', { x0: -13, x1: 11, z0: 21.9, z1: 24.4, y: 8, surf: 'path' });
   z('r2c2', { x0: -13, x1: 11, z0: 24.4, z1: 28, y: 8, y1: patch(BLOCK('r2c2'), -1, 28), axis: 'z', surf: 'stairs' });
-  z('r2c2', { x0: 21, x1: 29, z0: -24, z1: -8, y: 8, surf: 'court' });
+  z('r2c2', { x0: 21, x1: 29, z0: -24, z1: -8, y: 8, surf: 'yard' });
   // Lantern Square
   res(-31, 49, 29, 111);
   z('r3c2', { x0: -31, x1: 29, z0: 49, z1: 53, surf: 'path' }); z('r3c2', { x0: -5, x1: 3, z0: 49, z1: 111, surf: 'path' });

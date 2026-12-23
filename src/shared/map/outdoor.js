@@ -134,13 +134,15 @@ function streetFurniture(r) {
       const n = Math.max(2, Math.round((b - a) / 8.2));
       for (let k = 0; k <= n; k++) {
         const t = a + (b - a) * k / n + (side > 0 ? 0 : 1.5), x = ax ? t : X[s.i] + side * off, z = ax ? Z[s.j] + side * off : t; if (t > b + 1) continue;
-        if (k % 3 === (side > 0 ? 0 : 1)) { if (!bayNear(x, z)) prop('lamp', x, z, yawTo(ax ? 0 : -side, ax ? -side : 0), { old: s.kind === 'bridge' || s.kind === 'serpentine' }); }
-        else if (s.kind === 'road' && !doorNear(x, z) && !bayNear(x, z) && !(ax && s.j === 4)) { if (r() < 0.8) tree(x, z, { s: 0.75 + r() * 0.35, pit: true }); }
+        if (k % 3 === (side > 0 ? 0 : 1)) { const off = buildings.some(b => b.enter && !b.open && b.doors.some(d => Math.abs(ax ? d.x - x : d.z - z) < 2.4 && Math.abs(ax ? d.z - z : d.x - x) < 9)) ? 3.4 : 0; if (!bayNear(x, z)) prop('lamp', ax ? x + off : x, ax ? z : z + off, yawTo(ax ? 0 : -side, ax ? -side : 0), { old: s.kind === 'bridge' || s.kind === 'serpentine' }); }
+        else if (s.kind === 'road' && !doorNear(x, z) && !bayNear(x, z) && !buildings.some(b => b.id === 'apartment' && Math.abs(b.ox - x) < 4 && Math.abs(b.oz - z) < 9) && !(ax && s.j === 4)) { if (r() < 0.8) tree(x, z, { s: 0.75 + r() * 0.35, pit: true }); }
         else if (s.kind === 'road' && !doorNear(x, z) && !bayNear(x, z) && r() < 0.4) prop(['bin', 'hydrant', 'postbox', 'bikes', 'bin'][Math.floor(r() * 5)], x, z, yawTo(ax ? 0 : -side, ax ? -side : 0));
       }
     }
   }
   for (const s of O.busStops) prop('bus_shelter', s.x + Math.sin(s.yaw) * 1.3, s.z + Math.cos(s.yaw) * 1.3, s.yaw, { stop: s.id, y: s.y });
+  // lamps along the park paths and quays
+  for (const p of O.paths) { let run = 5; for (let k = 1; k < p.length; k++) { const [x0, z0] = p[k - 1], [x1, z1] = p[k], L = Math.hypot(x1 - x0, z1 - z0); if (L < 0.5) continue; const ux = (x1 - x0) / L, uz = (z1 - z0) / L; for (let s = 0; s < L; s += 1) if (++run > 17) { const quay = Math.abs(z0 - 148.8) < 1 || Math.abs(z0 - 166.2) < 1, sd = quay ? (z0 < 157 ? 1.7 : -1.7) * Math.sign(ux || 1) : 1.75, x = x0 + ux * s - uz * sd, z = z0 + uz * s + ux * sd; if (!clearOf(x, z, 0.5) || O.props.some(q => q.kind === 'lamp' && Math.hypot(q.x - x, q.z - z) < 11) || ['road', 'cross', 'water', 'pave'].includes(surfaceAt(x, z))) continue; run = 0; prop('lamp', x, z, 0, { old: true, park: true }); } } }
   // trees of the parks
   const wood = (x0, z0, x1, z1, n, d, o) => { for (let k = 0; k < n; k++) { const x = x0 + r() * (x1 - x0), z = z0 + r() * (z1 - z0); if (!['grass', o?.court ? 'court' : 'grass'].includes(surfaceAt(x, z)) || !clearOf(x, z, d)) continue; if (O.trees.some(t => Math.hypot(t.x - x, t.z - z) < 4.2)) continue; if (o?.not?.(x, z)) continue; tree(x, z, { s: 0.9 + r() * 0.7, pine: o?.pine ? r() < o.pine : false }); } };
   wood(-194, -194, -51, -118, 260, 1.9, { pine: 0.35, not: (x, z) => Math.hypot(x - PEAK.x, z - PEAK.z) < 14 || Math.abs(x - PEAK.x) < 12 && z > PEAK.z && z < -150 });
