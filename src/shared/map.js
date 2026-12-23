@@ -118,6 +118,8 @@ const gnode = (x, z) => node(x, groundAt(x, z), z);
   }
   // crossings
   for (const J of O.junctions) { const { i, j } = J; if (J.exit) continue; for (const [d, a, b] of [['n', [-1, -1], [1, -1]], ['s', [-1, 1], [1, 1]], ['w', [-1, -1], [-1, 1]], ['e', [1, -1], [1, 1]]]) link(cn(i, j, ...a), cn(i, j, ...b), T.drivable(T.armKind(i, j, d)) ? 'cross' : 'pave', J.id); }
+  // zebras in mid-block
+  for (const q of T.ZEBRAS) { const e = [-1, 1].map(s => { const l = lines.find(l => l.ax && Math.abs(l.at - (Z[q.j] + s * C)) < 0.01 && q.x > l.a && q.x < l.b), n = gnode(q.x, l.at); l.t.push([q.x, n]); return n; }); link(e[0], e[1], 'cross'); }
   // doors and stops attach to the pavement line in front
   const attach = (id, x, z) => { let best = null, bd = 8; for (const l of lines) { const t = l.ax ? x : z, d = Math.abs((l.ax ? z : x) - l.at); if (t > l.a - 0.5 && t < l.b + 0.5 && d < bd) { bd = d; best = l; } } if (best) { const t = T.clamp(best.ax ? x : z, best.a + 0.1, best.b - 0.1), n = best.ax ? gnode(t, best.at) : gnode(best.at, t); best.t.push([t, n]); link(id, n, 'pave'); return true; } return false; };
   const quay = []; // doors on the promenade

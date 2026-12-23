@@ -80,10 +80,11 @@ function serpentine(b, a, e, hh) {
   for (const s of [-1, 1]) { const x0 = s < 0 ? c - 14 : c + 11.5; let z = a; while (z < e - 0.1) { const z1 = Math.min(e, z + 6.9); steps(b, x0, z, x0 + 2.5, z1, hh(z) + KERB, hh(z1) + KERB, 'z', 0xcbbb9f); z = z1; } railing(b, [c + s * 11.5, hh(a) + KERB, a], [c + s * 11.5, hh((a + e) / 2) + KERB, (a + e) / 2], 0.9, 3); railing(b, [c + s * 11.5, hh((a + e) / 2) + KERB, (a + e) / 2], [c + s * 11.5, hh(e) + KERB, e], 0.9, 3); }
 }
 
+export function zebras(b) { b.col(COL.white, C.PAINT); for (const q of T.ZEBRAS) for (let k = -4.6; k <= 4.7; k += 1.15) drape(b, q.x - q.w / 2, Z[q.j] + k - 0.3, q.x + q.w / 2, Z[q.j] + k + 0.3, T.groundAt, 1.5, 9, 0.02); }
 export function blockGround(b, bl, rnd) {
   const cut = (lo, hi, zs, a, c) => { const s = new Set([lo, hi]); for (const q of bl.zones) for (const v of [q[a], q[c]]) if (v > lo + 0.01 && v < hi - 0.01) s.add(v); const S = [...s].sort((p, q) => p - q), out = []; for (let k = 1; k < S.length; k++) { const d = S[k] - S[k - 1]; if (d < 0.02) continue; const n = Math.ceil(d / zs); for (let i = 0; i < n; i++) out.push([S[k - 1] + d * i / n, S[k - 1] + d * (i + 1) / n]); } return out; };
   const g = bl.id === 'r0c0' ? 2.0 : 2.8, xs = cut(bl.x0, bl.x1, g, 'x0', 'x1'), zs = cut(bl.z0, bl.z1, g, 'z0', 'z1');
-  const closed = MAP.buildings.filter(h => !h.open && h.x1 > bl.x0 && h.x0 < bl.x1 && h.z1 > bl.z0 && h.z0 < bl.z1), inside = (x0, z0, x1, z1) => closed.some(h => x0 > h.x0 - 0.02 && x1 < h.x1 + 0.02 && z0 > h.z0 - 0.02 && z1 < h.z1 + 0.02);
+  const closed = MAP.buildings.filter(h => !h.open && h.x1 > bl.x0 && h.x0 < bl.x1 && h.z1 > bl.z0 && h.z0 < bl.z1), within = (x, z) => closed.some(h => x > h.x0 - 0.05 && x < h.x1 + 0.05 && z > h.z0 - 0.05 && z < h.z1 + 0.05), inside = (x0, z0, x1, z1) => within(x0, z0) && within(x1, z0) && within(x0, z1) && within(x1, z1) && within((x0 + x1) / 2, (z0 + z1) / 2);
   const zone = (x, z) => T.zoneAt(bl, x, z), hz = (q, x, z) => q && q.y !== undefined ? T.zoneY(q, x, z) : T.blockHeight({ id: bl.id, r: bl.r, i0: bl.i0, i1: bl.i1, x0: bl.x0, x1: bl.x1, z0: bl.z0, z1: bl.z1, zones: [] }, x, z);
   const Q = xs.map(([a, c]) => zs.map(([d, e]) => { const q = zone((a + c) / 2, (d + e) / 2), skip = q?.surf === 'floor' || inside(a, d, c, e); return { q, skip, h: [hz(q, a, d), hz(q, c, d), hz(q, a, e), hz(q, c, e)] }; }));
   xs.forEach(([a, c], i) => zs.forEach(([d, e], k) => {

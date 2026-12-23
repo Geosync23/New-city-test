@@ -43,7 +43,7 @@ export async function createWorld(G) {
   renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false; camera.far = 1400; camera.near = 0.12;
   const sky = createSky(renderer, scene), townMap = bakeTownMap(), post = createPost(renderer), mega = new Mega(), movers = [], matCut = makeTownMaterial({ mega: true }), matPlain = makeTownMaterial({ cut: false, front: true, mega: true }), mat = makeTownMaterial(); await breathe(0.4, 'Paving the hills');
   const take = (b, o) => { mega.add(b, o); b.clear(); }, flat = { cast: 0 };
-  { const b = new Builder(); b.bld[1] = 2; Gr.streets(b, () => take(b, flat)); take(b, flat); b.bld[1] = 0; Gr.bridges(b, () => take(b, { cast: 1 })); take(b, { cast: 1 }); Gr.railings(b, () => take(b, { cast: 2, far: 95, scaled: 1 })); take(b, { cast: 2, far: 95, scaled: 1 }); }
+  { const b = new Builder(); b.bld[1] = 2; Gr.streets(b, () => take(b, flat)); Gr.zebras(b); take(b, flat); b.bld[1] = 0; Gr.bridges(b, () => take(b, { cast: 1 })); take(b, { cast: 1 }); Gr.railings(b, () => take(b, { cast: 2, far: 95, scaled: 1 })); take(b, { cast: 2, far: 95, scaled: 1 }); }
   { const r = rng(3); for (const q of MAP.blocks) { const b = new Builder(); b.bld[1] = 2; Gr.blockGround(b, q, r); q.park || q.r === 4 ? mega.split(b, 34, { cast: 1 }) : take(b, { cast: 1 }); } const b = new Builder(); b.bld[1] = 2; Gr.paths(b, () => take(b, { cast: 0, far: 150, scaled: 1 })); take(b, { cast: 0, far: 150, scaled: 1 }); } await breathe(0.5, 'Raising the houses');
   let hn = 0; for (const h of MAP.buildings) { if (h.enter || h.kind === 'landmark' || h.id === 'markethall') continue; const b = new Builder(); Tw.house(b, h); take(b, { hi: h.index, cast: 2 }); Tw.houseFar(b, h); take(b, { lo: h.index, cast: 1 }); if (++hn % 24 === 0) await breathe(0.5 + hn * 0.0007, 'Raising the houses'); }
   { const b = new Builder(), o = { cast: 0, far: 38, scaled: 1 }; Tw.plates(b, () => take(b, o)); take(b, o); }
@@ -94,6 +94,7 @@ export async function createWorld(G) {
       mega.select(main, p => {
         if (p.inner) return roomSeen(p, c, iso) && view.box(p); if (sealed || p.own && p.own === own && closed.has(cutRoom?.id) && !iso) return false;
         const h = p.hi ?? p.lo; if (h !== undefined) { if (p.hi !== undefined) { const d = boxD(p, c.x, c.y, c.z) * zoom; isHi[h] = d < q.hi + (isHi[h] ? 3 : 0) ? 1 : 0; if (!isHi[h]) return false; } else if (isHi[h]) return false; }
+        else if (p.roof) { if (iso && f.y > p.y0 - 3.5 && f.x > p.x0 - 12 && f.x < p.x1 + 14 && Math.abs(f.z - 120) < 14) return false; }
         else if (p.scaled && boxD(p, c.x, c.y, c.z) * zoom > p.far * K) return false;
         return view.box(p) && (p.open || horizon.sees(p));
       });

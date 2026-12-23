@@ -15,6 +15,8 @@ export const NS = ['Ridge Lane', 'Serpentine Hill', "Cooper's Steps", 'Lantern A
 export const EW = ['Crown Road', 'Observatory Street', 'Meridian Street', 'Market Street', 'Viaduct Street', 'Orchard Road'];
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const ease = t => { const f = 0.12, k = 1 / (1 - f); t = clamp(t, 0, 1); return t < f ? k * t * t / (2 * f) : t > 1 - f ? 1 - k * (1 - t) * (1 - t) / (2 * f) : k * (t - f / 2); };
+/** zebras in the middle of a block: x on the east-west street j */
+export const ZEBRAS = [{ x: -4, j: 4, w: 3 }, { x: -1, j: 3, w: 3 }];
 export const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
 // kind of the street piece between grid points: ns(i, j) = along z on line X[i], from row j to j+1
@@ -149,7 +151,7 @@ export function surfaceAt(x, z) {
     if (dx > ROAD && dz > ROAD || onMissingArm(l, x, z)) return 'pave';
     return dx > 6 || dz > 6 ? 'cross' : 'road';
   }
-  if (l.t === 'ew') return Math.abs(l.d) > ROAD ? 'pave' : 'road';
+  if (l.t === 'ew') return Math.abs(l.d) > ROAD ? 'pave' : ZEBRAS.some(q => q.j === l.j && Math.abs(x - q.x) < q.w / 2) ? 'cross' : 'road';
   if (l.t === 'ns') {
     const k = nsKind(l.i, l.j);
     if (k === 'steps') { const a = Z[l.j] + HALF, b = Z[l.j + 1] - HALF; return isFlight((z - a) / (b - a)) ? 'stairs' : 'pave'; }

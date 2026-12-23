@@ -1,5 +1,5 @@
 // Streets as graphs, parking, stops, railway, parks, trees and street furniture.
-import { X, Z, HALF, ROAD, KERB, SERP, CANAL, PEAK, BLOCK, BLOCKS, NS, EW, nsKind, ewHeight, nsHeight, lineEW, lineNS, serpX, serpHalf, groundAt, surfaceAt, armKind, drivable, locate } from './terrain.js';
+import { ZEBRAS, X, Z, HALF, ROAD, KERB, SERP, CANAL, PEAK, BLOCK, BLOCKS, NS, EW, nsKind, ewHeight, nsHeight, lineEW, lineNS, serpX, serpHalf, groundAt, surfaceAt, armKind, drivable, locate } from './terrain.js';
 import { rng, yawTo, buildings } from './plan.js';
 
 export const O = { junctions: [], streets: [], lanes: [], parking: [], busStops: [], busLoop: [], sights: [], parks: [], poi: [], trees: [], props: [], paths: [], rail: null, roads: { nodes: [], edges: [] } };
@@ -51,7 +51,7 @@ export function planOutdoor() {
   const loop = ['e01+', 'e11+', 'e21+', 'n31+', 'n32+', 'e33+', 'n43+', 'e34-', 'e24-', 'e14-', 'e04-', 'n03-', 'n02-', 'n01-'];
   loop.forEach((id, k) => O.busLoop.push(id, id + '>' + loop[(k + 1) % loop.length]));
   const stop = (id, name, laneId, f) => { const l = L.get(laneId), s = l.len * f, p = at(l, s), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw); const x = p.x + rx * 5.1, z = p.z + rz * 5.1; O.busStops.push({ id, name, lane: laneId, s, x, z, y: groundAt(x, z), yaw: p.yaw + Math.PI / 2, rot: p.yaw + Math.PI / 2, bus: { x: p.x + rx * 1.7, y: p.y, z: p.z + rz * 1.7, yaw: p.yaw } }); };
-  stop('bus.ridge', 'Ridge Park', 'e01+', 0.6); stop('bus.steps', "Cooper's Steps", 'e11+', 0.7); stop('bus.observatory', 'Observatory Street', 'e21+', 0.5); stop('bus.meridian', 'The Meridian', 'n31+', 0.6); stop('bus.theatre', 'Aurelia Theatre', 'n32+', 0.45); stop('bus.market', 'Market Street', 'e33+', 0.55); stop('bus.pigeon', 'Pigeon Parcel', 'n43+', 0.4); stop('bus.square', 'Lantern Square', 'e24-', 0.6); stop('bus.quay', 'Quayside', 'e14-', 0.5); stop('bus.lane', 'Ridge Lane', 'n02-', 0.4);
+  stop('bus.ridge', 'Ridge Park', 'e01+', 0.6); stop('bus.steps', "Cooper's Steps", 'e11+', 0.7); stop('bus.observatory', 'Observatory Street', 'e21+', 0.5); stop('bus.meridian', 'The Meridian', 'n31+', 0.6); stop('bus.theatre', 'Aurelia Theatre', 'n32+', 0.45); stop('bus.market', 'Market Street', 'e33+', 0.55); stop('bus.pigeon', 'Pigeon Parcel', 'n43+', 0.4); stop('bus.square', 'Lantern Square', 'e24-', 0.33); stop('bus.quay', 'Quayside', 'e14-', 0.5); stop('bus.lane', 'Ridge Lane', 'n02-', 0.4);
   // kerb parking
   const r = rng(4242); let pn = 0;
   for (const l of base) {
@@ -60,7 +60,7 @@ export function planOutdoor() {
       const p = at(l, s), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw), x = p.x + rx * 2.6, z = p.z + rz * 2.6;
       if (O.busStops.some(b => b.lane === l.id && Math.abs(b.s - s) < 13)) continue;
       const bay = x > 113 && x < 122 && Math.abs(z - 7) < 8 || x > 29 && x < 38 && Math.abs(z + 15) < 7 || x > 122 && x < 131 && Math.abs(z - 98) < 9 || x > 122 && x < 131 && Math.abs(z - 62) < 6;
-      if (bay || r() < 0.42) continue;
+      if (bay || r() < 0.42 || ZEBRAS.some(q => Math.abs(q.x - x) < 6.5 && Math.abs(Z[q.j] - z) < 6)) continue;
       O.parking.push({ id: 'p' + pn++, x, y: groundAt(x, z), z, yaw: p.yaw, rot: p.yaw, lane: l.id, s, edge: l.street, kind: 'kerb' });
     }
   }
@@ -125,7 +125,7 @@ function clearOf(x, z, d) { return !buildings.some(b => !b.open && x > b.x0 - d 
 function segD(x, z, a, b) { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); }
 function streetFurniture(r) {
   // lamps, street trees, bins along the kerb; nothing in front of doors, stops and bays
-  const doorNear = (x, z) => buildings.some(b => Math.hypot(b.ox - x, b.oz - z) < 3 || b.doors.some(d => Math.hypot(d.x - x, d.z - z) < 3.2)) || O.busStops.some(s => Math.hypot(s.x - x, s.z - z) < 5);
+  const doorNear = (x, z) => ZEBRAS.some(q => Math.abs(q.x - x) < 2.6 && Math.abs(Z[q.j] - z) < 10) || buildings.some(b => b.enter && !b.open && b.doors.some(d => { const s = Math.abs(Math.sin(d.yaw)) > 0.5, a = Math.abs(s ? d.z - z : d.x - x), c = Math.abs(s ? d.x - x : d.z - z); return a < 3.6 && c < 9.5; })) || buildings.some(b => Math.hypot(b.ox - x, b.oz - z) < 3 || b.doors.some(d => Math.hypot(d.x - x, d.z - z) < 3.2)) || O.busStops.some(s => Math.hypot(s.x - x, s.z - z) < 5);
   const bayNear = (x, z) => x > 111 && x < 122 && Math.abs(z - 7) < 7 || x > 27 && x < 38 && Math.abs(z + 15) < 7 || x > 122 && x < 133 && Math.abs(z - 98) < 8;
   for (const s of O.streets) {
     const ax = s.axis === 'x', a = (ax ? X[s.i] : Z[s.j]) + 12, b = (ax ? X[s.i + 1] : Z[s.j + 1]) - 12, off = s.kind === 'serpentine' ? 11.2 : 6.05;
