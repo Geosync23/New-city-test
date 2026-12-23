@@ -2,7 +2,7 @@
 import { icon } from './icons.js';
 let base = null; const PX = 4;   // pixels per metre of the base picture
 const C = { road: '#fffaf0', lane: '#e2d3b6', cross: '#fff', house: '#d9b48f', roof: '#c99b78' }, KIND = { tower: '#c65a3a', grocery: '#4f9a63', depot: '#e8502a', cafe: '#9a5a3a', clothes: '#a1527c', furniture: '#b98232', gym: '#16818a', theatre: '#8c2f45', station: '#3d5a80' };
-const GLYPH = { tower: 'bed', apartment: 'bed', grocery: 'bag', depot: 'box', cafe: 'cup', clothes: 'shirt', furniture: 'sofa', gym: 'gym', theatre: 'mask', station: 'train', lookout: 'eye' };
+const GLYPH = { tower: 'bed', apartment: 'bed', grocery: 'bag', depot: 'box', cafe: 'cup', clothes: 'shirt', furniture: 'sofa', gym: 'gym', theatre: 'mask', station: 'train', lookout: 'eye', square: 'music', steps: 'arrow', quay: 'water', terrace: 'sun', observatory: 'star', palmhouse: 'sun', market: 'cart', house: 'door', home1: 'door', home2: 'door', home3: 'door' };
 function build(M) {
   const gd = M.ground || {}, x0 = gd.x0 ?? -215, x1 = gd.x1 ?? 215, z0 = gd.z0 ?? -215, z1 = gd.z1 ?? 215, cv = document.createElement('canvas'), k = 2; cv.width = (x1 - x0) * k; cv.height = (z1 - z0) * k; const g = cv.getContext('2d'); g.scale(k, k); g.translate(-x0, -z0);
   const st = 5, Y = (x, z) => { try { return M.groundY(x, z); } catch { return 0; } }; let lo = 1e9, hi = -1e9; const H = []; for (let z = z0; z <= z1; z += st) { const r = []; for (let x = x0; x <= x1; x += st) { const y = Y(x, z); r.push(y); lo = Math.min(lo, y); hi = Math.max(hi, y); } H.push(r); }
