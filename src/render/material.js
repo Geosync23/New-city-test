@@ -78,7 +78,7 @@ const FRAG = /* glsl */`
   else if(m==6){ float st = smoothstep(0.5,0.8, texture2D(uNoise, vec2(uv.x*0.3, uv.y*0.03)+vB).g); col = base*(0.84+0.24*nL.r)*(0.92+0.15*nS.b)*(1.0-0.24*st); }
   else if(m==8){ vec4 f = texture2D(uAgg, q*0.33); col = base*(0.80+0.36*nL.g)*(0.86+0.26*nS.a)*(0.93+0.14*f.b);
     float cr = 1.0-smoothstep(0.012,0.035, texture2D(uCrack, q*0.036).r); col *= 1.0-0.38*cr*smoothstep(0.4,0.7,nL.b);
-    float pt = smoothstep(0.66,0.665, texture2D(uNoise, floor(q/vec2(3.1,2.3))*0.137).b); col *= 1.0-0.22*pt; float oil = smoothstep(0.66,0.80,texture2D(uNoise,q*0.19+0.61).g); col = mix(col, col*vec3(0.55,0.54,0.57), oil*0.7); float tr = max(smoothstep(0.10,0.02,abs(fract(q.x*0.143+nL.g*0.12)-0.5)),smoothstep(0.10,0.02,abs(fract(q.y*0.143+nL.b*0.12)-0.5))); col *= 1.0-0.13*tr*smoothstep(0.45,0.7,nL.a); ro = 0.86-0.12*nL.r-0.25*oil; }
+    float pt = smoothstep(0.66,0.665, texture2D(uNoise, floor(q/vec2(3.1,2.3))*0.137).b); col *= 1.0-0.22*pt; float oil = smoothstep(0.60,0.90,texture2D(uNoise,q*0.09+0.61).g); col = mix(col, col*vec3(0.62,0.61,0.64), oil*0.55); float tr = max(smoothstep(0.10,0.02,abs(fract(q.x*0.143+nL.g*0.12)-0.5)),smoothstep(0.10,0.02,abs(fract(q.y*0.143+nL.b*0.12)-0.5))); col *= 1.0-0.13*tr*smoothstep(0.45,0.7,nL.a); ro = 0.86-0.12*nL.r-0.25*oil; }
   else if(m==9){ // slabs with their own tone, worn edges, stains and old repairs
     vec2 t = floor(q/1.15), tf = abs(fract(q/1.15)-0.5); float ts = dlHash2(t+3.7), sub = step(0.80, dlHash2(t+17.0)); vec4 g9 = texture2D(uAgg, q*0.55); vec3 slab = ts > 0.93 ? vec3(0.72,0.72,0.76) : ts < 0.10 ? vec3(1.10,0.98,0.84) : vec3(1.0);
     col = base*slab*(0.80+0.30*dlHash2(t))*(0.82+0.28*nL.r)*(0.84+0.24*nS.g+0.09*g9.b); col *= 1.0-0.10*smoothstep(0.36,0.5,max(tf.x,tf.y));
