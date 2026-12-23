@@ -3,7 +3,7 @@ import { MAP } from '../../src/shared/map.js';
 import { Sim, sum } from '../../src/sim/sim.js';
 import { goodsDrift, money } from './days.test.mjs';
 let bad = 0; const ok = (c, m) => { console.log((c ? '  ok   ' : '  FAIL ') + m); if (!c) bad++; };
-const s = new Sim(MAP), S = s.S, P = S.player, seen = {}, cmd = (n, a) => s.player.cmd(n, a), ask = (n, a) => s.player.ask(n, a), m0 = money(s); const go = (x, y, z, place = 0) => s.player.pose({ x, y, z, yaw: 0, spd: 0, place, veh: P.veh }), at = id => { const q = s.city.spot(id); go(q.x, q.y, q.z, q.p); return q; };
+const seed = +process.argv[2] || undefined, s = new Sim(MAP, seed ? { seed } : undefined), S = s.S, P = S.player, seen = {}, cmd = (n, a) => s.player.cmd(n, a), ask = (n, a) => s.player.ask(n, a), m0 = money(s); const go = (x, y, z, place = 0) => s.player.pose({ x, y, z, yaw: 0, spd: 0, place, veh: P.veh }), at = id => { const q = s.city.spot(id); go(q.x, q.y, q.z, q.p); return q; };
 const run = (sec, until) => { for (let i = 0; i < sec * 10; i++) { s.tick(); for (const e of s.events.splice(0)) (seen[e.type] ||= []).push(e); if (until && until()) return true; } return !until; };
 s.warm(480);
 // people
