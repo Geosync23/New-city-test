@@ -5,7 +5,7 @@ export function createControls(G, root) {
   const I = G.input, stick = el('div', 'pl-stick', '<i></i>', root), nub = stick.firstChild, side = el('div', 'pl-side', '', root), ped = el('div', 'pl-pedals', `<div class="dr" data-ui data-k="hand">${icon('drift', 30)}</div><div class="brk" data-ui data-k="brk">${icon('down', 32)}</div><div class="gas" data-ui data-k="gas">${icon('up', 34)}</div>`, root);
   const c = { x: 0, z: 0, run: false, steer: 0, throttle: 0, hand: false, two: G.save.get('twoThumb', false), kSteer: 0 }, R = 56, held = { gas: 0, brk: 0, hand: 0 }; let sp = null, lp = null, iso = null, pinch = null, pressT = 0;
   const btn = (ic, label, fn) => { const b = el('button', '', icon(ic, 26), side); b.type = 'button'; b.dataset.ui = 1; b.title = label; b.setAttribute('aria-label', label); b.onclick = fn; return b; };
-  const bHorn = btn('horn', 'Horn', () => G.drive?.horn()), bView = btn('iso', 'Change view', () => G.cam.toggle()), bExit = btn('exit', 'Get out', () => G.drive?.leave()); c.buttons = { bHorn, bView, bExit, side };
+  const bHorn = btn('horn', 'Horn', () => G.drive?.horn()), bView = btn('iso', 'Change view', () => G.player.state === 'ride' ? G.ride.view() : G.cam.toggle()), bExit = btn('exit', 'Get out', () => G.drive?.leave()); c.buttons = { bHorn, bView, bExit, side };
   for (const d of ped.children) { const k = d.dataset.k, set = v => e => { e.preventDefault(); if (v) { try { d.setPointerCapture(e.pointerId); } catch { } } held[k] = v; d.classList.toggle('dn', !!v); }; d.addEventListener('pointerdown', set(1)); d.addEventListener('pointerup', set(0)); d.addEventListener('pointercancel', set(0)); }
   const driving = () => G.player.state === 'drive', show = (p, car) => { stick.style.transform = `translate(${p.sx}px,${p.sy}px)`; stick.classList.toggle('car', !!car); stick.classList.add('on'); nub.style.transform = ''; };
   const ray = new G.THREE.Raycaster(), ndc = new G.THREE.Vector2();
@@ -31,7 +31,7 @@ export function createControls(G, root) {
     tap(p) { if (p.moved < 12) tapWalk(p); }, wheel(d) { G.cam.zoom(d * 0.0012); },
     key(k, on) {
       if (!on || G.ui?.modal) return; if ((k === 'KeyE' || k === 'PadX') && !G.act.current) { if (driving()) G.drive?.leave(); else if (G.player.state === 'ride') G.ride?.leave(); else if (G.interact.current) G.interact.run(); else if (G.player.state === 'sit') G.player.stand(); }
-      else if (k === 'KeyF' || k === 'PadY') { if (driving()) G.drive.leave(); else G.drive?.enterNearest(); } else if (k === 'KeyV' || k === 'PadRS') G.cam.toggle(); else if (k === 'KeyH') G.drive?.horn(); else if ((k === 'Space' || k === 'PadA') && !driving()) G.player.hop(); else if (k === 'Escape' && G.act.current) G.act.cancel();
+      else if (k === 'KeyF' || k === 'PadY') { if (driving()) G.drive.leave(); else G.drive?.enterNearest(); } else if (k === 'KeyV' || k === 'PadRS') { if (G.player.state === 'ride') G.ride.view(); else G.cam.toggle(); } else if (k === 'KeyH') G.drive?.horn(); else if ((k === 'Space' || k === 'PadA') && !driving()) G.player.hop(); else if (k === 'Escape' && G.act.current) G.act.cancel();
     },
   });
   /** the tapped or pressed place steers in iso mode: walk towards the finger */
@@ -50,7 +50,7 @@ export function createControls(G, root) {
       if (c.two) th = held.gas ? 1 : held.brk ? -1 : 0; if (y || x) { th = -y; const k = clamp(1.05 - v * 0.018, 0.55, 1); c.kSteer = damp(c.kSteer, x * k, x ? 9 : 14, dt); } else c.kSteer = damp(c.kSteer, 0, 14, dt); if (Math.abs(c.kSteer) > 0.02) st = c.kSteer; if (pad.on) { if (Math.abs(pad.lx) > 0.02) st = Math.sign(pad.lx) * Math.pow(Math.abs(pad.lx), 1.4); if (pad.rt > 0.03 || pad.lt > 0.03) th = pad.rt - pad.lt; if (pad.rx || pad.ry) G.cam.drag(pad.rx * dt * 520, pad.ry * dt * 420); }
       if (P.frozen) { st = 0; th = -0.6 * Math.min(1, v); hand = false; } c.steer = st; c.throttle = th; c.hand = hand;
     }
-    const t = I.touch, on = !G.act.current && !G.ui?.modal; side.hidden = !on; bHorn.hidden = !d; bExit.hidden = !d; bView.hidden = d || P.state === 'ride' || !t; bView.style.display = bView.hidden ? 'none' : ''; ped.classList.toggle('on', d && c.two && on && t); side.style.bottom = d && c.two ? '250px' : ''; const m = G.cam.mode; if (m !== c._m) { c._m = m; bView.innerHTML = icon(m === 'iso' ? 'third' : 'iso', 26); }
+    const t = I.touch, on = !G.act.current && !G.ui?.modal; side.hidden = !on; bHorn.hidden = !d; bExit.hidden = !d; bView.hidden = d || !t; bView.style.display = bView.hidden ? 'none' : ''; ped.classList.toggle('on', d && c.two && on && t); side.style.bottom = d && c.two ? '250px' : ''; const m = G.cam.mode; if (m !== c._m) { c._m = m; bView.innerHTML = icon(m === 'iso' ? 'third' : 'iso', 26); }
   };
   c.release = () => { sp = lp = iso = pinch = null; stick.classList.remove('on'); }; c.setTwo = v => { c.two = v; G.save.set('twoThumb', v); };
   return c;

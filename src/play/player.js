@@ -1,7 +1,7 @@
 // The player: owns the walking body, the avatar, carried things, the trolley, seats and tap-to-walk.
 import { clamp, damp, dampAngle, el, wrap } from './util.js';
 import { createBody, createWalker } from './body.js';
-const SURF = { wood: 'wood', parquet: 'wood', carpet: 'carpet', tile: 'tile', marble: 'tile', stone: 'stone', grass: 'grass', park: 'grass', path: 'stone', stairs: 'stone', concrete: 'stone', metal: 'metal' };
+const SURF = { checker: 'tile', boards: 'wood', rubber: 'carpet', court: 'stone', road: 'stone', wood: 'wood', parquet: 'wood', carpet: 'carpet', tile: 'tile', marble: 'tile', stone: 'stone', grass: 'grass', park: 'grass', path: 'stone', stairs: 'stone', concrete: 'stone', metal: 'metal' };
 export function createPlayer(G) {
   const { THREE } = G, V = THREE.Vector3, pos = new V(), vel = new V(), body = createBody(G.space, pos), walker = createWalker(), wish = { x: 0, z: 0, run: false };
   let seat = null, frozen = 0, held = null, heldStyle = null, mark = null, markT = 9, lookAt = null, stepSide = 0, anim = null;
