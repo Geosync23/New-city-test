@@ -18,7 +18,7 @@ export function createCam(G) {
     },
     shake(a) { c.shakeA = Math.min(1, c.shakeA + a); },
     drag(dx, dy, k = 1) { const s = 0.0052 * k; if (G.player.state === 'drive' || G.player.state === 'ride') { c.orbit.yaw = wrap(c.orbit.yaw - dx * s); c.orbit.pitch = clamp(c.orbit.pitch + dy * s * 0.7, -0.15, 1.1); c.orbit.t = 0; } else if (c.mode === 'third') { c.yaw = wrap(c.yaw - dx * s); c.pitch = clamp(c.pitch + dy * s * 0.8, -0.45, 1.2); c.lookT = 0; } else { c.isoYaw = wrap(c.isoYaw - dx * s); } },
-    zoom(d) { if (c.mode === 'iso' && G.player.state !== 'drive') c.isoDist = clamp(c.isoDist * Math.exp(d), 12, 62); else c.dist = clamp(c.dist * Math.exp(d), 1.6, 8); },
+    zoom(d) { if (c.mode === 'iso' && G.player.state !== 'drive') c.isoDist = clamp(c.isoDist * Math.exp(d), 11, 75); else c.dist = clamp(c.dist * Math.exp(d), 1.6, 8); },
     /** forward direction on the ground, for camera-relative steering */
     get moveYaw() { return c.mode === 'iso' && !c.shots.length ? c.isoYaw : c.shots.length || c.view ? Math.atan2(-(look.x - eye.x), -(look.z - eye.z)) : c.yaw; },
     update,
@@ -43,7 +43,7 @@ export function createCam(G) {
     } else if (ride && p.rideView) {
       const v = p.rideView(); if (c.orbit.t > 6) c.orbit.yaw = dampAngle(c.orbit.yaw, 0, 0.8, dt); const a = (v.yaw || 0) + c.orbit.yaw, pi = c.orbit.pitch, D = v.dist || 11; focus.set(v.x, v.y + (v.h || 2), v.z); eye.set(focus.x + Math.sin(a) * Math.cos(pi) * D, focus.y + Math.sin(pi) * D, focus.z + Math.cos(a) * Math.cos(pi) * D); if (v.eye) { eye.set(v.x, v.y + v.h, v.z); focus.set(eye.x - Math.sin(a) * 4, eye.y - Math.sin(pi - 0.2) * 4, eye.z - Math.cos(a) * 4); } const k = v.eye ? 1 : clip(eye.x, eye.y, eye.z); if (k < 1) eye.lerpVectors(focus, eye, Math.max(0.3, k * 0.95)); look.copy(focus); fov = v.eye ? 62 : 56;
     } else if (c.mode === 'iso') {
-      const inside = c.inside != null, D = inside ? Math.min(c.isoDist, 15) : c.isoDist, ahead = 0.32; spring(Y, p.pos.y, 9, 1, dt); focus.x = damp(focus.x, p.pos.x + p.vel.x * ahead, 8, dt); focus.z = damp(focus.z, p.pos.z + p.vel.z * ahead, 8, dt); focus.y = Y.x + 1;
+      const inside = c.inside != null, pk = camera.aspect < 1 ? 1.38 : 1, D = (inside ? Math.min(c.isoDist, 15) : c.isoDist) * pk, ahead = 0.32; spring(Y, p.pos.y, 9, 1, dt); focus.x = damp(focus.x, p.pos.x + p.vel.x * ahead, 8, dt); focus.z = damp(focus.z, p.pos.z + p.vel.z * ahead, 8, dt); focus.y = Y.x + 1;
       c.arm = damp(c.arm, D, 5, dt); let pi = c.isoPitch + (inside ? 0.12 : 0); const a = c.isoYaw; const at = q => tmp.set(focus.x + Math.sin(a) * Math.cos(q) * c.arm, focus.y + Math.sin(q) * c.arm, focus.z + Math.cos(a) * Math.cos(q) * c.arm);
       if (!inside && G.space) { let want = pi; for (const q of [pi, 0.95, 1.1, 1.25]) { at(q); want = q; if (G.space.ray(focus.x, focus.y + 0.4, focus.z, tmp.x, tmp.y, tmp.z) >= 1) break; } c.isoLift = damp(c.isoLift ?? pi, want, 3, dt); pi = c.isoLift; } else c.isoLift = pi;
       eye.copy(at(pi)); look.copy(focus); fov = 27;
