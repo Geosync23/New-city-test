@@ -15,7 +15,7 @@ export function createBodySense(o) {
       if (n.energy < 0.2 && yawn < 0 && o.state() === 'idle') { yawn = 38; o.yawn(); }
       if (calm < 0) for (const q of ['food', 'energy', 'hygiene', 'social', 'fun', 'fitness']) if (n[q] < 0.17 && last[q] !== o.day()) { last[q] = o.day(); calm = 100; if (q === 'food') o.sfx('growl', 0.5); o.toast(SAY[q][o.day() % 3], { icon: q, ms: 4200, sound: 'none' }); break; }
       if (f.tour && !f.knocked && o.home()) { o.strip([['sofa', 'sofa', 'Try the sofa'], ['fridge', 'bag', 'Look into the fridge'], ['shower', 'hygiene', 'Test the shower']].map(q => ({ id: q[0], icon: q[1], label: q[2], done: !!f.tour[q[0]] })), 'Look around'); return; }
-      const show = r?.on && r.d === o.day() && h < 11.5 && h > 5; if (r?.on && h > 11.5) { r.on = 0; o.save(); } o.strip(show ? ROUTINE.map(q => ({ id: q[0], icon: q[1], label: q[2], done: !!r[q[0]] })) : null);
+      const show = r?.on && r.d === o.day() && h < 11.5 && h > 5 && o.home(); if (r?.on && h > 11.5) { r.on = 0; o.save(); } o.strip(show ? ROUTINE.map(q => ({ id: q[0], icon: q[1], label: q[2], done: !!r[q[0]] })) : null);
     },
   };
 }
