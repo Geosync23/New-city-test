@@ -11,7 +11,8 @@ export function release(sim, p) { if (p.hold >= 0) { if (sim.S.spotBy[p.hold] ==
 export function claim(sim, p, i) { release(sim, p); sim.S.spotBy[i] = p.id; p.hold = i; }
 export const free = (sim, s) => sim.S.spotBy[s.i] < 0;
 export function pickFree(sim, b, kind, p, near) { const l = sim.city.of(b, kind); if (!l.length) return null; let best = null, bd = 1e9; const o = sim.R.i(l.length); for (let k = 0; k < l.length; k++) { const s = l[(k + o) % l.length]; if (sim.S.spotBy[s.i] >= 0 && sim.S.spotBy[s.i] !== p?.id) continue; if (!near) return s; const d = Math.hypot(s.x - p.x, s.z - p.z) + Math.abs(s.y - p.y) * 2; if (d < bd) { bd = d; best = s; } } return best; }
-export function interrupt(sim, p) { leaveQueue(sim, p); if (p.lift >= 0) return false; p.q.length = 0; p.st = null; p.prop = 0; p.anim = A.idle; p.speed = 0; return true; }
+export const HOOK = { drop: null };
+export function interrupt(sim, p) { if (p.lift >= 0 || p.veh >= 0 || p.crate || p.hands) return false; leaveQueue(sim, p); HOOK.drop?.(sim, p); p.q.length = 0; p.st = null; p.prop = 0; p.anim = A.idle; p.speed = 0; return true; }
 
 function moveTo(sim, p, x, y, z, v, dt) {
   const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), ds = v * dt; const w = d > .02 ? yawOf(dx, dz) : p.yaw; p.yaw = wrapA(p.yaw + Math.max(-9 * dt, Math.min(9 * dt, wrapA(w - p.yaw))));
@@ -40,16 +41,16 @@ export function walk(sim, p, dest, x, y, z, dt) {
 }
 function ridelift(sim, p, dt) {
   const c = sim.city, L = sim.S.lifts[p.lift], st = p.st, from = sim.liftStop(p.lift, p.node), to = sim.liftStop(p.lift, p.lto), slot = p.id % 6, cx = L.x + (slot % 3 - 1) * .5 * (L.hx || 1), cz = L.z + ((slot / 3 | 0) - .5) * .7 * (L.hz || 1); p.speed = 0; p.anim = A.idle;
-  if (st.ls === 0) { L.calls[from] = 1; const n = c.nodes[p.node], ox = (p.id % 5 - 2) * .4; if (Math.hypot(p.x - n[0] - ox, p.z - n[2]) > .1) moveTo(sim, p, n[0] + ox, n[1], n[2], 1.2, dt); if (L.floor === from && L.door > .85 && L.cab.length < 6) { L.cab.push(p.id); st.ls = 1; L.hold = 1.2; } }
-  else if (st.ls === 1) { p.speed = 1.5; p.anim = A.walk; L.hold = Math.max(L.hold, .8); if (moveTo(sim, p, cx, L.y, cz, 1.7, dt)) { st.ls = 2; L.calls[to] = 1; } }
+  if (st.ls === 0) { if (L.floor !== from || L.cab.length < 6) L.calls[from] = 1; const n = c.nodes[p.node], ox = (p.id % 5 - 2) * .4; if (Math.hypot(p.x - n[0] - ox, p.z - n[2]) > .1) moveTo(sim, p, n[0] + ox, n[1], n[2], 1.2, dt); if (L.floor === from && L.door > .85 && L.cab.length < 6) { L.cab.push(p.id); st.ls = 1; L.hold = Math.max(L.hold, .5); } }
+  else if (st.ls === 1) { p.speed = 1.5; p.anim = A.walk; L.hold = Math.max(L.hold, .35); if (moveTo(sim, p, cx, L.y, cz, 1.7, dt)) { st.ls = 2; L.calls[to] = 1; } }
   else if (st.ls === 2) { p.y = L.y; const n = c.nodes[p.lto]; p.yaw += wrapA(yawOf(n[0] - p.x, n[2] - p.z) - p.yaw) * .2; if (L.floor === to && L.door > .85) { st.ls = 3; L.cab.splice(L.cab.indexOf(p.id), 1); } else L.calls[to] = 1; }
-  else { const n = c.nodes[p.lto]; p.speed = 1.5; p.anim = A.walk; L.hold = Math.max(L.hold, .5); if (moveTo(sim, p, n[0], n[1], n[2], 1.7, dt)) { p.node = p.lto; p.nx = -1; p.lift = -1; st.leg = 1; p.place = c.place[p.node]; } }
+  else { const n = c.nodes[p.lto]; p.speed = 1.5; p.anim = A.walk; L.hold = Math.max(L.hold, .3); if (moveTo(sim, p, n[0], n[1], n[2], 1.7, dt)) { p.node = p.lto; p.nx = -1; p.lift = -1; st.leg = 1; p.place = c.place[p.node]; } }
 }
 export function stepLifts(sim, dt) {
   for (const L of sim.S.lifts) {
-    const n = L.stops.length; if (L.target >= 0 && L.floor !== L.target) { const ty = L.stops[L.target], d = ty - L.y; if (L.door > 0) { if (sim.playerInDoor(L)) { L.door = Math.min(1, L.door + dt); L.hold = 1; continue; } L.door = Math.max(0, L.door - dt * 1.4); if (L.door === 0) L.floor = -1; continue; } const want = Math.sign(d) * Math.min(4.2, Math.sqrt(Math.abs(d) * 2.6) + .15); L.v += Math.max(-2.4 * dt, Math.min(2.4 * dt, want - L.v)); if (Math.sign(L.v) !== Math.sign(d) || Math.abs(L.v) > Math.abs(want)) L.v = want; if (Math.abs(d) < .04) { L.y = ty; L.v = 0; L.floor = L.target; L.hold = sim.S.player.lift === L.id ? 3.4 : 2.2; L.calls[L.floor] = 0; L.target = -1; sim.emit({ type: 'lift', id: L.id, floor: L.floors[L.floor] }); } else L.y += L.v * dt; continue; }
-    if (L.floor >= 0 && L.hold > 0) { L.door = Math.min(1, L.door + dt * 1.6); L.hold -= dt; L.calls[L.floor] = 0; continue; }
-    if (L.floor >= 0 && L.calls[L.floor]) { L.hold = 1.6; L.calls[L.floor] = 0; continue; }
+    const n = L.stops.length; if (L.target >= 0 && L.floor !== L.target) { const ty = L.stops[L.target], d = ty - L.y; if (L.door > 0) { if (sim.playerInDoor(L)) { L.door = Math.min(1, L.door + dt); L.hold = 1; continue; } L.door = Math.max(0, L.door - dt * 2.2); if (L.door === 0) L.floor = -1; continue; } const want = Math.sign(d) * Math.min(6, Math.sqrt(Math.abs(d) * 4) + .15); L.v += Math.max(-3.2 * dt, Math.min(3.2 * dt, want - L.v)); if (Math.sign(L.v) !== Math.sign(d) || Math.abs(L.v) > Math.abs(want)) L.v = want; if (Math.abs(d) < .04) { L.y = ty; L.v = 0; L.floor = L.target; L.hold = sim.S.player.lift === L.id ? 3.4 : 1.3; L.calls[L.floor] = 0; L.target = -1; sim.emit({ type: 'lift', id: L.id, floor: L.floors[L.floor] }); } else L.y += L.v * dt; continue; }
+    if (L.floor >= 0 && L.hold > 0) { L.door = Math.min(1, L.door + dt * 2.2); L.hold -= dt; L.calls[L.floor] = 0; continue; }
+    if (L.floor >= 0 && L.calls[L.floor]) { L.hold = 1; L.calls[L.floor] = 0; continue; }
     let best = -1, bd = 1e9; const cur = L.floor < 0 ? L.y : L.stops[L.floor]; for (let k = 0; k < n; k++) if (L.calls[k]) { const dd = L.stops[k] - cur, w = Math.abs(dd) + (L.dir && Math.sign(dd) !== L.dir ? 200 : 0); if (w < bd) { bd = w; best = k; } } if (best >= 0) { L.dir = Math.sign(L.stops[best] - cur) || 0; L.target = best; } else L.dir = 0;
   }
 }
@@ -57,15 +58,17 @@ export function stepLifts(sim, dt) {
 export const queueAt = (sim, spot) => sim.S.queues[spot.i] ||= [];
 export function leaveQueue(sim, p) { if (p.qs >= 0) { const l = sim.S.queues[p.qs], i = l ? l.indexOf(p.id) : -1; if (i >= 0) l.splice(i, 1); p.qs = -1; } p.served = 0; }
 export function firstIn(sim, spot) { const l = sim.S.queues[spot.i]; if (!l || !l.length) return null; const p = sim.S.people[l[0]]; return Math.hypot(p.x - spot.x, p.z - spot.z) < .5 ? p : null; }
+/** join the shortest line that somebody is serving */
+FN.joinBest = (sim, p, b, kind, staff) => { const qs = sim.city.of(b, kind), st = sim.city.of(b, staff); let best = null, bl = 1e9; qs.forEach((s, k) => { const by = st[k] ? sim.S.spotBy[st[k].i] : 0, l = (sim.S.queues[s.i] || []).length + (by >= 0 && sim.S.people[by]?.on ? 0 : 30) + Math.hypot(s.x - p.x, s.z - p.z) * .02; if (l < bl) { bl = l; best = s; } }); if (best) p.q.unshift(['q', best.i]); };
 /** the person at the counter is done: they may go on with their next step */
 export function serve(sim, p) { leaveQueue(sim, p); p.served = 1; }
 export function qPos(spot, k) { const s = Math.sin(spot.yaw), c = Math.cos(spot.yaw), m = spot.qmax || 7, r = k / m | 0, i = r % 2 ? m - 1 - k % m : k % m; return [spot.x + s * i * .75 + c * r * .8, spot.z + c * i * .75 - s * r * .8]; }
 
 export const OPS = {
   go(sim, p, [, i], dt) {
-    const s = sim.city.spots[i]; if (!p.st) { p.st = {}; const by = sim.S.spotBy[i]; if (by >= 0 && by !== p.id && !s.sight) { const o = pickFree(sim, s.b, s.kind, p); if (o) { p.q[0] = ['go', o.i]; p.st = null; return false; } p.st = null; p.st = { wt: 0 }; } else if (!s.multi) claim(sim, p, i); }
+    const s = sim.city.spots[i]; if (!p.st) { p.st = {}; const by = sim.S.spotBy[i]; if (by >= 0 && by !== p.id && !s.sight) { const o = pickFree(sim, s.b, s.kind, p); if (o) { p.q[0] = ['go', o.i]; p.st = null; return false; } p.st = null; p.st = { wt: 0 }; } else if (!s.multi) claim(sim, p, i); else release(sim, p); }
     if (p.st.wt >= 0) { p.st.wt += dt; p.anim = A.idle; p.speed = 0; if (sim.S.spotBy[i] < 0) { p.st = null; return false; } if (p.st.wt > 12) { sim.S.stat.taken++; p.st = {}; } return false; }
-    if (!walk(sim, p, s.node, s.x, s.y, s.z, dt)) return false; p.yaw = s.yaw; p.speed = 0; p.anim = A.idle; p.place = s.p; p.node = s.node; return true;
+    const j = s.multi ? (p.id % 5 - 2) * .28 : 0; if (!walk(sim, p, s.node, s.x + Math.cos(s.yaw) * j, s.y, s.z - Math.sin(s.yaw) * j, dt)) return false; p.yaw = s.yaw; p.speed = 0; p.anim = A.idle; p.place = s.p; p.node = s.node; return true;
   },
   node(sim, p, [, n, x, z], dt) { if (!p.st) p.st = {}; const N = sim.city.nodes[n]; if (!walk(sim, p, n, x ?? N[0], N[1], z ?? N[2], dt)) return false; p.speed = 0; p.anim = A.idle; return true; },
   pt(sim, p, [, n, x, y, z, yaw], dt) { if (!p.st) { p.st = {}; release(sim, p); } if (!walk(sim, p, n, x, y, z, dt)) return false; if (yaw != null) p.yaw = yaw; p.speed = 0; p.anim = A.idle; return true; },

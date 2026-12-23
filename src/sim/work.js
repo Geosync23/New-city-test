@@ -65,13 +65,13 @@ WAIT.cashier = (sim, p, [b, k], st, dt) => {
   const co = S.player.co; if (co && co.b === b && (co.k === k || co.k < 0)) { p.anim = A.scan; co.t -= dt; if (co.t < 0) S.player.co = null; return false; }
   const c = st.c != null ? S.people[st.c] : firstIn(sim, qs); if (!c || c.qs !== qs.i) { st.c = null; p.anim = A.idle; st.idle = (st.idle || 0) + dt; return st.idle > (B.kind === 'grocery' ? 14 : 30); }
   if (st.c == null) { st.c = c.id; st.k = 0; st.due = c.fee || 0; st.idle = 0; } p.anim = A.scan; st.k += dt; const it = c.fee ? null : Object.keys(c.basket || {})[0];
-  if (it) { if (st.k > .75) { st.k = 0; add(c.basket, it, -1); add(c.bag, it, 1); st.due += PROD[it].price; } return false; }
+  if (it) { if (st.k > .6) { st.k = 0; add(c.basket, it, -1); add(c.bag, it, 1); st.due += PROD[it].price; } return false; }
   if (st.k < 1.4) return false; if (st.due) { pay(sim, c, B, st.due); B.sales++; S.stat.sales++; } c.paid = 1; c.fee = 0; c.prop = O.bag; serve(sim, c); st.c = null; return false;
 };
 WAIT.barista = (sim, p, [b], st, dt) => {
   const S = sim.S, B = S.biz[b], o = sim.city.of(b, 'order')[0]; if (!o) return true; const c = st.c != null ? S.people[st.c] : firstIn(sim, o); const busy = st.c == null && c && S.people.some(q => q.work === b && q.id !== p.id && q.served2 === c.id);
   if (!c || c.qs !== o.i || busy) { st.c = null; st.it = null; p.served2 = -1; p.anim = A.polish; st.idle = (st.idle || 0) + dt; return st.idle > 30; }
-  if (st.c == null) { st.c = c.id; st.k = 0; st.it = null; p.served2 = c.id; p.prop = 0; } st.k += dt; if (st.k < 1.5) { p.anim = A.listen; return false; }
-  if (!st.it) { const w = c.want || 'espresso'; st.it = B.ready[w] > 0 ? w : ['espresso', 'sandwich', 'pie', 'soup'].find(i => B.ready[i] > 0) || 'none'; } p.anim = A.cook; if (st.k < 5) return false;
+  if (st.c == null) { st.c = c.id; st.k = 0; st.it = null; p.served2 = c.id; p.prop = 0; } st.k += dt; if (st.k < 1) { p.anim = A.listen; return false; }
+  if (!st.it) { const w = c.want || 'espresso'; st.it = B.ready[w] > 0 ? w : ['espresso', 'sandwich', 'pie', 'soup'].find(i => B.ready[i] > 0) || 'none'; } p.anim = A.cook; if (st.k < 3.2) return false;
   if (B.ready[st.it] > 0) { add(B.ready, st.it, -1); c.meal = st.it; pay(sim, c, B, PROD[st.it].price); B.sales++; S.stat.sales++; c.prop = st.it === 'espresso' ? O.cup : O.tray; } else { c.meal = null; c.gave = 1; S.stat.soldOut++; } serve(sim, c); st.c = null; st.it = null; p.served2 = -1; return false;
 };

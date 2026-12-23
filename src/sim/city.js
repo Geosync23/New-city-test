@@ -5,6 +5,7 @@ class Heap { constructor() { this.k = []; this.v = []; } get size() { return thi
   push(k, v) { const K = this.k, V = this.v; let i = K.length; K.push(k); V.push(v); while (i) { const p = (i - 1) >> 1; if (K[p] <= k) break; K[i] = K[p]; V[i] = V[p]; i = p; } K[i] = k; V[i] = v; }
   pop() { const K = this.k, V = this.v, r = V[0], k = K.pop(), v = V.pop(), n = K.length; if (n) { let i = 0; for (; ;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && K[c + 1] < K[c]) c++; if (K[c] >= k) break; K[i] = K[c]; V[i] = V[c]; i = c; } K[i] = k; V[i] = v; } return r; } }
 export const EK = { pave: 0, cross: 1, stairs: 2, path: 3, bridge: 4, door: 5, lift: 6, inside: 7 };
+const MULTI = new Set(['dock_in', 'dockin', 'dock', 'chute', 'load', 'stock', 'basket', 'gate']);
 const COST = [1, 1.25, 1.5, 1.05, 1, 1, 1, 1];
 
 /** polyline with arc length */
@@ -40,7 +41,7 @@ export class City {
     const nav = { nodes: map.nav.nodes.slice(), edges: map.nav.edges.slice(), place: Array.from(map.nav.place || map.nav.nodes.map(() => 0)) }, ref = new Map((map.spots || []).map(s => [s.id, s])); this.liftStops = [];
     (map.lifts || []).forEach((l, li) => { const b = map.buildings.find(b => b.id === l.b), st = l.stops.map(s => ({ y: s.y, node: ref.get(s.spot).node, floor: s.floor, door: s.door, open: 1 })), base = nav.nodes[st[0].node]; for (let f = 1; b && f < b.floors; f++) { const y = b.y + (b.groundH || b.floorH) + (f - 1) * b.floorH; if (st.some(s => Math.abs(s.y - y) < 1)) continue; const n = nav.nodes.push([base[0], y, base[2]]) - 1; nav.place.push(map.buildings.indexOf(b) + 1); for (const s of st) nav.edges.push([s.node, n, 'lift', li]); st.push({ y, node: n, floor: f, door: null, open: 0 }); } this.liftStops.push(st); }); return nav;
   }
-  addSpot(s) { s.i = this.spots.length; if (typeof s.b === 'string') s.b = this.bIndex.get(s.b); if (s.b == null) s.b = -1; if (s.node == null) s.node = this.nearest(s.x, s.z, s.y); s.p = s.b < 0 ? 0 : (this.place[s.node] || 0); s.yaw = s.yaw ?? s.rot ?? 0; s.y ??= this.nodes[s.node][1]; this.spots.push(s); this.spotIx.set(s.id, s.i); const t = s.b >= 0 ? this.byB[s.b] : this.loose; (t[s.kind] ||= []).push(s); return s; }
+  addSpot(s) { s.i = this.spots.length; if (typeof s.b === 'string') s.b = this.bIndex.get(s.b); if (s.b == null) s.b = -1; if (s.node == null) s.node = this.nearest(s.x, s.z, s.y); s.p = s.b < 0 ? 0 : (this.place[s.node] || 0); s.yaw = s.yaw ?? s.rot ?? 0; s.y ??= this.nodes[s.node][1]; if (MULTI.has(s.kind) || s.kind === 'rack' && s.b >= 0 && this.b[s.b].kind === 'depot') s.multi = 1; this.spots.push(s); this.spotIx.set(s.id, s.i); const t = s.b >= 0 ? this.byB[s.b] : this.loose; (t[s.kind] ||= []).push(s); return s; }
   spot(id) { return this.spots[typeof id === 'number' ? id : this.spotIx.get(id)]; }
   of(b, kind) { return (b >= 0 ? this.byB[b][kind] : this.loose[kind]) || []; }
   buildings(kind) { const o = []; this.b.forEach((b, i) => { if (b.kind === kind) o.push(i); }); return o; }
