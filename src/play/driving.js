@@ -5,7 +5,7 @@ import { VS, V_, VF, VEH, PS, P_ } from '../sim/const.js';
 import { createTrails } from './trails.js';
 const KIND = ['car', 'van', 'cab', 'bus', 'truck', 'train'];
 export function createDrive(G) {
-  const { THREE } = G, trails = createTrails(G), near = [], P = G.player; let cur = null, busy = false, nearT = 0, bumpT = 0, hornT = 0;
+  const { THREE } = G, trails = createTrails(G), near = [], P = G.player; let cur = null, busy = false, nearT = 0, bumpT = 0, hornT = 0; const stuck = { x: 0, z: 0, t: 0 };
   const row = id => { const a = G.sim?.vehicles; if (!a || id == null || id < 0 || id * VS >= a.length) return null; const o = id * VS; return { id, o, x: a[o], y: a[o + 1], z: a[o + 2], yaw: a[o + 3], pitch: a[o + 4], speed: a[o + 5], kind: KIND[a[o + V_.kind]], flags: a[o + V_.flags], colour: a[o + V_.colour], load: a[o + V_.load] }; };
   const mine = () => [G.sim?.info?.playerCar, G.sim?.player?.job?.van].filter(v => v != null && v >= 0);
   const L = r => (CARS[r.kind] || CARS.car).L, W = r => (CARS[r.kind] || CARS.car).W;
@@ -49,11 +49,11 @@ export function createDrive(G) {
   const api = {
     get car() { return cur; }, get busy() { return busy; }, enter, leave, row, mine, trails, enterNearest() { const r = closest(6); if (r) return enter(r.id); G.ui?.toast?.('Your car is not here.'); }, horn() { if (!cur || hornT > 0) return; hornT = 0.35; G.audio?.play?.('horn', { vol: 0.7 }); cur.body.bob.v += 0.25; G.bus.emit('horn', { id: cur.id }); },
     /** back on the road if something odd happened */
-    rescue() { const n = G.map.nearestLane?.(cur.body.x, cur.body.z); if (n) cur.body.set(n.x, n.y ?? G.space.groundY(n.x, n.z), n.z, n.yaw ?? cur.body.yaw); },
+    rescue() { const b = cur?.body, n = b && G.map.nearestLane?.(b.x, b.z), q = n && G.map.lanePoint(n.lane.id ?? n.lane, n.s); if (!q) return; G.ui?.toast?.('Back on the road.'); G.cam.glide(0.7); b.set(q.x, q.y, q.z, q.yaw); b.bob.v = -1; G.audio?.play?.('whoosh', { vol: 0.4 }); },
     update(dt, ctl) {
       hornT -= dt; for (let i = tweens.length - 1; i >= 0; i--) { const t = tweens[i]; t.t = Math.min(1, t.t + dt / t.T); t.fn(t.t); if (t.t >= 1) { tweens.splice(i, 1); t.r(); } } if (!cur) { trails.update(dt, null); return; }
       if (P.state === 'drive') {
-        nearT -= dt; if (nearT <= 0) { nearT = 0.03; gather(); } const b = cur.body; b.step(dt, ctl, near); P.speed = b.speed; bumpT -= dt;
+        nearT -= dt; if (nearT <= 0) { nearT = 0.03; gather(); } const b = cur.body; b.step(dt, ctl, near); P.speed = b.speed; bumpT -= dt; if (Math.abs(ctl.throttle) > 0.4 && Math.hypot(b.x - stuck.x, b.z - stuck.z) < 1.1 && !P.frozen) { if ((stuck.t += dt) > 4.5) { stuck.t = 0; api.rescue(); } } else { stuck.t = Math.max(0, stuck.t - dt * 2); if (Math.hypot(b.x - stuck.x, b.z - stuck.z) >= 1.1) { stuck.x = b.x; stuck.z = b.z; stuck.t = 0; } }
         for (const h of b.hits) if (bumpT <= 0 || h.v > 6) { bumpT = 0.25; const s = clamp(h.v / 12); if (h.kind === 'person') { G.audio?.play?.('bump', { vol: 0.25 }); G.bus.emit('bump', { kind: 'person', id: h.what?.id, v: h.v }); continue; } G.cam.shake(0.18 + s * 0.6); G.audio?.play?.('bump', { vol: 0.25 + s * 0.7, rate: 1.15 - s * 0.3 }); try { if (h.v > 3) navigator.vibrate?.(12 + s * 40); } catch { } if (h.v > 2.5) trails.sparks(b.x - h.nx * 1.2, b.y + 0.5, b.z - h.nz * 1.2, s, h); G.bus.emit('bump', { kind: h.kind, id: h.what?.id, v: h.v }); }
         if (b.landed > 1.5) { G.cam.shake(clamp(b.landed / 12)); G.audio?.play?.('bump', { vol: clamp(b.landed / 8), rate: 0.7 }); }
         if (!isFinite(b.x + b.y + b.z)) { const g = P.pos; b.set(g.x, g.y, g.z, 0); }
