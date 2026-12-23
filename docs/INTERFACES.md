@@ -131,5 +131,8 @@ Market stalls, ice cream cart, newsstand: `ask('vendor',{x,z})` -> `{id,name,war
 - `W.stage` theatre: `.set({curtain,house,fly:[..6],trap:[a,b],lights:[{x,z,color,on,size}],scene,spots:[{x,z,on}]})` any subset
 - `W.signals.set(junctionId, ns, ew)` traffic lights, 0 red 1 amber 2 green (runs by itself until set)
 - Theatre: `fly:[6]` 1 = on stage (0 harbour, 1 town, 2 market, 3 storm night, 4 lanterns, 5 bridge); `wash:[r,g,b]` colours stage and sky cloth and moves beams by itself; `scene` harbour town market night gala empty; light positions `x -7..7`, `z 31..43` = metres right of the centre line and behind the facade (front of the stage = 30); `spots:[{x,z,on}]` with z < 0 are world coordinates. The hall darkens with `house`, the stage glows with the lights that are on.
+- `W.sees(x,y,z,r,h)` true when a thing of radius r and height h can be on screen (view and houses considered): use it before drawing people or effects. `W.stats {calls,tris,once}` of the last picture (`once` = shadow refresh, only now and then), `W.memory()`, `W.testHour` fixes the light for tests
+- Budget: `node test/world/budget.mjs <0|1|2>` (whole game, 14 places; phone tier 350k triangles, 120 draws), pictures: `node test/world/tour.mjs name=x,z,yaw,hour`
+- Traffic lights read `G.sim.lamps` by themselves; the belt runs while the hall works; the harbour gate opens for lorries by itself
 - `W.lit(buildingId, 0..1)` share of lit windows (default follows the hour)
 - `W.pick(ray)` -> `{x,y,z}` floor/ground hit, respects the cutaway; `W.block(from,to)` -> fraction 0..1 free for the third-person camera

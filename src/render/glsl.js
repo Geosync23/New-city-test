@@ -8,9 +8,9 @@ export const U = {
   uHor: col(), uHorS: col(), uMid: col(), uMidS: col(), uZen: col(), uGlow: col(), uCloud: col(), uCloudD: col(), uStars: { value: 0 },
   uFogCol: col(), uFogSun: col(), uFog: v4(150, 900, 0.0, 1), uFocus: v3(),
   uFar: { value: null }, uFarM: { value: new THREE.Matrix4() }, uFarOn: { value: 0 }, uNear: { value: null }, uNearM: { value: new THREE.Matrix4() }, uNearOn: { value: 0 },
-  uLamp: { value: null }, uLampK: { value: 0 }, uLampC: { value: new THREE.Color(1.0, 0.62, 0.28) }, uIn: { value: new THREE.Color(1.0, 0.80, 0.58) }, uInK: { value: 1.0 },
+  uLamp: { value: null }, uLampK: { value: 0 }, uLampC: { value: new THREE.Color(1.0, 0.62, 0.28) }, uIn: { value: new THREE.Color(1.0, 0.86, 0.68) }, uInK: { value: 1.0 },
   uBld: { value: null }, uBelt: { value: 0 },
-  uCutR: v4(0, 0, 0, 0), uCutY: v4(0, 0, 0, 0), uPivot: v3(), uCone: { value: 0 }, uCamH: { value: new THREE.Vector2(0.7, 0.7) }, uHall: v4(1, 0, 0, 0), uStage: { value: new THREE.Color(1, 0.85, 0.62) },
+  uCutR: v4(0, 0, 0, 0), uCutY: v4(0, 0, 0, 0), uPivot: v3(), uCone: { value: 0 }, uCamH: { value: new THREE.Vector2(0.7, 0.7) }, uHall: v4(1, 0, 0, 0), uRmA: v4(0, 0, 0, 0), uRmB: v4(0, 0, 0, 0), uRmC: v4(1, 1, 0, 1), uStage: { value: new THREE.Color(1, 0.85, 0.62) },
 };
 export const pick = (...n) => Object.fromEntries(n.map(k => [k, U[k]]));
 
@@ -57,11 +57,16 @@ float dlFarOnly(vec3 wp, vec3 n){
 `;
 /** town map: R lamp light, G ground height, B indoor roof height (or -99), A shop glow */
 export const LAMP = /* glsl */`
-uniform highp sampler2D uLamp; uniform float uLampK, uInK; uniform vec3 uLampC, uIn; uniform vec4 uHall; uniform vec3 uStage;
+uniform highp sampler2D uLamp; uniform float uLampK, uInK; uniform vec3 uLampC, uIn; uniform vec4 uHall, uRmA, uRmB, uRmC; uniform vec3 uStage;
 vec4 dlTown(vec3 wp, vec3 n){ return texture2D(uLamp, (wp.xz + n.xz*0.55)/440.0+0.5); }
 float dlInside(vec4 t, vec3 wp, vec3 n){ return step(wp.y + n.y*0.5, t.b); }
 /** light of a room: from above, with a soft highlight on polished things */
-vec3 dlRoomLight(vec3 wp, vec3 n, vec3 v, float gloss){ vec3 l = normalize(vec3(0.35,0.86,0.36)); float d = 0.74+0.18*n.y+0.20*dot(n,l); float g = d + gloss*pow(max(dot(reflect(v,n),l),0.0),9.0);
+vec3 dlRoomLight(vec3 wp, vec3 n, vec3 v, float gloss){ vec3 l = normalize(vec3(0.35,0.86,0.36)); float d = 0.74+0.18*n.y+0.20*dot(n,l), am = 1.0;
+  // the room we are in: corners darken, every ceiling lamp throws its own pool. uRmA/B corners, uRmC lamps across x, across z, height, power
+  vec3 e0 = wp-uRmA.xyz, e1 = uRmB.xyz-wp; if(min(min(e0.x,e0.z),min(e1.x,e1.z)) > -0.45 && e0.y > -0.4 && e1.y > -0.4 && uRmB.w > 0.5){
+    vec3 m = min(e0,e1); am = (0.62+0.38*smoothstep(-0.1,1.3,m.x))*(0.62+0.38*smoothstep(-0.1,1.3,m.z))*(0.70+0.30*smoothstep(-0.05,0.9,e1.y))*(0.78+0.22*smoothstep(-0.05,0.8,e0.y));
+    vec2 cs = (uRmB.xz-uRmA.xz)/uRmC.xy, ce = uRmA.xz+(floor(clamp((wp.xz-uRmA.xz)/cs, vec2(0.0), uRmC.xy-0.01))+0.5)*cs; vec3 L = vec3(ce.x,uRmC.z,ce.y)-wp; float dd = dot(L,L), R2 = uRmA.w; L *= inversesqrt(dd+1e-3); float nl = max(dot(n,L)*0.8+0.2, 0.0); float up = n.y < -0.5 ? 0.95 : 1.0;
+    d = (n.y < -0.5 ? 0.80 : d)*0.74*am + uRmC.w*up*(nl*R2/(R2+dd) + (n.y < -0.5 ? 0.55*R2/(R2+dd*1.6) : 0.0)); gloss *= 1.2; l = L; } float g = d + gloss*pow(max(dot(reflect(v,n),l),0.0),9.0);
   // the auditorium has its own light: house lights and the glow of the stage. uHall: house 0..1, stage 0..1
   if(wp.x > -13.2 && wp.x < 11.2 && wp.z > -22.1 && wp.z < 8.5 && wp.y > 4.0 && wp.y < 23.5){ float st = wp.z < -7.9 ? 1.25 : 0.55*exp(-(wp.z+7.9)*0.10)*(0.45+0.55*max(-n.z,0.0)+0.25*max(n.y,0.0)); return uIn*uInK*g*mix(0.10,1.0,uHall.x)*(wp.z < -7.9 ? mix(0.55,1.0,uHall.x) : 1.0) + uStage*uHall.y*st*(0.75+0.25*n.y+0.2*max(n.z,0.0)); }
   return uIn*uInK*g; }
@@ -73,7 +78,7 @@ uniform vec4 uCutR, uCutY; uniform vec3 uPivot; uniform vec2 uCamH; uniform floa
 float dlIGN(vec2 p){ return fract(52.9829189*fract(dot(p, vec2(0.06711056,0.00583715)))); }
 bool dlCut(vec3 wp, float flag){
   float q = dlIGN(floor(gl_FragCoord.xy));
-  if(flag < 1.5 && uCutY.z > 0.01 && wp.x > uCutR.x && wp.x < uCutR.z && wp.z > uCutR.y && wp.z < uCutR.w){
+  if((flag < 1.5 || flag > 2.5) && uCutY.z > 0.01 && wp.x > uCutR.x && wp.x < uCutR.z && wp.z > uCutR.y && wp.z < uCutR.w){
     if(wp.y > uCutY.y && q < uCutY.z) return true;
     if(flag > 0.5 && wp.y > uCutY.x + uCutY.w && dot(wp.xz - uPivot.xz, uCamH) > 0.35 && q < uCutY.z) return true;
   }
@@ -85,7 +90,7 @@ bool dlCut(vec3 wp, float flag){
   return false;
 }
 `;
-const NAMES = ['uNoise', 'uSunDir', 'uHor', 'uHorS', 'uMid', 'uMidS', 'uZen', 'uGlow', 'uCloud', 'uCloudD', 'uFogCol', 'uFogSun', 'uFog', 'uFocus', 'uFar', 'uFarM', 'uFarOn', 'uNear', 'uNearM', 'uNearOn', 'uLamp', 'uLampK', 'uLampC', 'uIn', 'uInK', 'uCutR', 'uCutY', 'uPivot', 'uCone', 'uCamH', 'uTime', 'uNight', 'uHall', 'uStage'];
+const NAMES = ['uNoise', 'uSunDir', 'uHor', 'uHorS', 'uMid', 'uMidS', 'uZen', 'uGlow', 'uCloud', 'uCloudD', 'uFogCol', 'uFogSun', 'uFog', 'uFocus', 'uFar', 'uFarM', 'uFarOn', 'uNear', 'uNearM', 'uNearOn', 'uLamp', 'uLampK', 'uLampC', 'uIn', 'uInK', 'uCutR', 'uCutY', 'uPivot', 'uCone', 'uCamH', 'uTime', 'uNight', 'uHall', 'uStage', 'uRmA', 'uRmB', 'uRmC'];
 export const shared = () => pick(...NAMES);
 const LIGHT = 'getDirectionalLightInfo( directionalLight, directLight );';
 export const sunHook = f => f.replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace(LIGHT, LIGHT + ' directLight.color *= dlFar(dlW, dlNW);'));

@@ -258,8 +258,8 @@ function theatre(b) {
   h.wall(-14, 13.5, 14, 13.5, 9.6, [[9.7, 1.8, 2.5], [18.3, 1.8, 2.5]]); // stalls doors; gallery doors are cut by the upper wall below
   // the wall above is solid from 2.5: carve gallery doors by replacing its upper part
   D.solids = D.solids.filter(s => !(s.b === b.id && s.wall === D.walls.length - 1)); D.walls.pop();
-  h.wall(-14, 13.5, 14, 13.5, G - 0.2, [[9.7, 1.8, 2.5], [18.3, 1.8, 2.5]]); h.wall(-14, 13.5, 14, 13.5, 9.8 - G, [[4.8, 1.6, 2.4], [23.2, 1.6, 2.4]], { y: G });
-  for (const [k, x] of [[0, -4.3], [1, 4.3]]) h.door('theatre.stalls' + k, 'double', x, 13.5, 'out', 1.8, 2.5); for (const [k, x] of [[0, -9.2], [1, 9.2]]) h.door('theatre.circle' + k, 'double', x, 13.5, 'out', 1.6, 2.4, { y: G });
+  h.wall(-14, 13.5, 14, 13.5, G, [[9.7, 1.8, 2.5], [18.3, 1.8, 2.5]]); h.wall(-14, 13.5, 14, 13.5, 9.8 - G, [[4.8, 1.6, 2.4], [23.2, 1.6, 2.4]], { y: G });
+  h.wall(-14, 13.5, 14, 13.5, 5, [], { y: 9.8 }); for (const [k, x] of [[0, -4.3], [1, 4.3]]) h.door('theatre.stalls' + k, 'double', x, 13.5, 'out', 1.8, 2.5); for (const [k, x] of [[0, -9.2], [1, 9.2]]) h.door('theatre.circle' + k, 'double', x, 13.5, 'out', 1.6, 2.4, { y: G });
   h.item('statue', -4.6, 9.4, 0.9, 0.9, 2.6); h.item('statue', 4.6, 9.4, 0.9, 0.9, 2.6); for (const x of [-12.6, 12.6]) for (const z of [1.4, 12.6]) h.item('column', x, z, 0.7, 0.7, 9.6); for (const x of [-9.8, 9.8]) { h.item('bench', x, 7, 2.4, 0.6, 0.46, x < 0 ? 'r' : 'l', { velvet: true }); h.item('plant', x, 1, 0.8, 0.8, 2); }
   for (let k = 0; k < 24; k++) { const a = k * 2.4, rr = 2 + (k % 4) * 1.5; let x = (k % 2 ? 1 : -1) * (4 + (k * 3 % 7)), z = 1.6 + (k * 5 % 8) * 0.9; if (z > 5.6 && Math.abs(x) > 8.4 && Math.abs(x) < 11) z = 5.2; h.spot('foyer', x, z, a, k ? {} : { id: 'theatre.foyer' }); }
   h.spot('usher', -3, 12.6, 'out'); h.spot('usher', 3, 12.6, 'out'); h.spot('usher', -8, 12.6, 'out', { y: G }); h.spot('usher', 8, 12.6, 'out', { y: G }); for (let k = 0; k < 6; k++) h.spot('foyer', (k % 2 ? 1 : -1) * (9 + k % 3), 2 + k * 1.2, k % 2 ? 'l' : 'r', { y: G });

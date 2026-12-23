@@ -74,7 +74,7 @@ const FRAG = /* glsl */`
     float s = 0.20+0.62*l2.b*(0.55+0.65*l2.a)+0.30*l1.b; col = base*(0.42+1.05*s); col = mix(col, col*vec3(1.22,1.10,0.60), smoothstep(0.5,0.8,l1.g)*0.55);
     bump = (l2.rg*2.0-1.0)*2.2; vec3 vd = normalize(dlW-cameraPosition); em = base*vec3(1.2,1.0,0.35)*pow(max(dot(vd,uSunDir),0.0),2.0)*0.35*(1.0-uNight);
     ao *= 0.55+0.75*s; ro = 0.8;
-  } else if(m==5){ ro = 0.5; me = 0.25; col *= 0.92+0.14*nS.g; }
+  } else if(m==5){ ro = 0.5; me = 0.25; col *= 0.92+0.14*nS.g; if(inn > 0.5){ refl = 0.75; col *= 0.62; } }
   else if(m==6){ float st = smoothstep(0.5,0.8, texture2D(uNoise, vec2(uv.x*0.3, uv.y*0.03)+vB).g); col = base*(0.84+0.24*nL.r)*(0.92+0.15*nS.b)*(1.0-0.24*st); }
   else if(m==8){ vec4 f = texture2D(uAgg, q*0.33); col = base*(0.80+0.36*nL.g)*(0.86+0.26*nS.a)*(0.93+0.14*f.b);
     float cr = 1.0-smoothstep(0.012,0.035, texture2D(uCrack, q*0.036).r); col *= 1.0-0.38*cr*smoothstep(0.4,0.7,nL.b);
@@ -110,7 +110,7 @@ const FRAG = /* glsl */`
   if(!gl_FrontFacing && m!=12 && m!=4 && m!=27){ col = vec3(0.0); em = vec3(0.15,0.115,0.085)*mix(1.0,0.4,uNight*(1.0-inn)); refl = 0.0; ao = 0.0; }
   vec3 vdir = normalize(dlW-cameraPosition);
   if(refl>0.0){ vec3 r = reflect(vdir, rN); r.y = abs(r.y); float fz = 0.10+0.90*pow(1.0-max(dot(-vdir,rN),0.0),4.0);
-    if(inn > 0.5) em += uIn*0.20*fz*refl; else {
+    if(inn > 0.5) em += uIn*uInK*mix(0.10,1.0,uHall.x)*(m==5 ? base*(0.15+1.5*smoothstep(-0.2,0.9,r.y+0.35*(texture2D(uNoise,r.xz*0.35+r.y).g-0.5)))+vec3(0.5)*pow(max(r.y,0.0),14.0) : vec3(0.22)*fz*(0.4+1.4*smoothstep(0.1,0.8,r.y)))*refl; else {
     vec3 sk = dlSky(r, 1.0); float hz = smoothstep(0.02,0.22, r.y + (texture2D(uNoise, vec2(atan(r.x,r.z)*0.9,0.3)).g-0.5)*0.22); sk = mix(mix(vec3(0.20,0.17,0.15),vec3(0.02,0.022,0.035),uNight), sk, hz);
     em += sk*fz*refl*(m==13?1.0:0.95)*mix(0.35,1.0,ao); if(m==13) em += uLampC*uLampK*min(tw.r,1.0)*0.10; } }
   em += col*(inn > 0.5 ? dlRoomLight(dlW, dlNW, vdir, m==5 ? 0.42 : ro < 0.6 ? 0.16 : 0.0)*ao : dlLampLight(tw, dlW, dlNW)*ao);
