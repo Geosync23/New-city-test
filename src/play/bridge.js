@@ -1,5 +1,5 @@
 // Wires the simulation to the renderer: vehicles, trains, doors, lifts, goods, parcels, stage, lit windows.
-import { VS, V_, VF, KS, K_, PS, P_ } from '../sim/const.js';
+import { VS, V_, VF, KS, K_ } from '../sim/const.js';
 import { clamp, damp } from './util.js';
 const KIND = ['car', 'van', 'cab', 'bus', 'truck', 'train'];
 export function createBridge(G) {
@@ -17,7 +17,7 @@ export function createBridge(G) {
       }
       if (W.trains?.set && s.vehicles) { let n = 0, sum = 0, id = -1, z = 0, dr = 0; const flush = () => { if (n) { const tr = G.map.rail?.tracks?.find(q => Math.abs(q.z - z) < 1.5); W.trains.set(id, { track: tr?.id || 'n', x: sum / n, doors: dr, side: 0 }); } n = sum = 0; }; for (let i = 0; i < (s.nVehicles || 0); i++) { const o = i * VS, a = s.vehicles; if (KIND[a[o + V_.kind]] !== 'train') { flush(); continue; } if (n && (Math.abs(a[o + 2] - z) > 1 || n >= (G.map.rail?.cars || 3))) flush(); if (!n) { id = i; z = a[o + 2]; dr = a[o + V_.flags] & VF.DOORS ? 1 : 0; } sum += a[o]; n++; } flush(); }
       // doors open for whoever comes near
-      if (tick % 3 === 0) { want.fill(0); const P = G.player; if (P.state !== 'drive') near(P.pos.x, P.pos.y, P.pos.z, 1.7); const a = s.people; if (a) for (let i = 0; i < (s.nPeople || 0); i++) { const o = i * PS; if (!a[o + P_.visible] || a[o + P_.veh] >= 0 || (a[o] - f.x) ** 2 + (a[o + 2] - f.z) ** 2 > 3600) continue; near(a[o], a[o + 1], a[o + 2], 1.15); } }
+      if (tick % 3 === 0) { want.fill(0); const P = G.player; if (P.state !== 'drive') near(P.pos.x, P.pos.y, P.pos.z, 1.7); const D = s.doors; if (D) for (let n = 0; n < doors.length; n++) if (D[n] > 0.25 && !liftDoor.has(doors[n].id)) { want[n] = 1; active.add(n); } }
       for (const n of active) { const d = doors[n], w = want[n]; open[n] = damp(open[n], w, w ? 9 : 4, dt); if (Math.abs(open[n] - last[n]) > 0.004) { if (last[n] < 0.02 && open[n] > 0.02 && Math.hypot(d.x - f.x, d.z - f.z) < 14 && Math.abs(d.y - f.y) < 4) G.audio?.play?.('door.open', { pos: d, vol: 0.25 }); last[n] = open[n]; W.doors?.set?.(d.id, open[n]); } else if (!w && open[n] < 0.01) { open[n] = 0; last[n] = 0; W.doors?.set?.(d.id, 0); active.delete(n); } }
       if (s.lifts) lifts.forEach((l, i) => { const q = s.lifts[i]; if (!q) return; W.lifts?.set?.(l.id, q.y, q.door); for (const st of l.stops) { const v = Math.abs(q.y - st.y) < 0.12 ? q.door : 0; if (st._v !== v) { st._v = v; W.doors?.set?.(st.door, v); const n = doors.findIndex(d => d.id === st.door); if (n >= 0) open[n] = v; } } });
       if (W.props?.set && s.parcels) for (let i = 0; i < (s.nParcels || 0); i++) { const o = i * KS, a = s.parcels, id = a[o + K_.id], far = (a[o] - f.x) ** 2 + (a[o + 2] - f.z) ** 2 > 6400, key = 'p' + i; if (id < 0 || far || b.hideParcels?.has(id)) { if (pp.has(i)) { W.props.remove(key); pp.delete(i); } continue; } let c = pp.get(i); if (!c || c.size !== a[o + K_.size]) { c = { kind: 'parcel' + (a[o + K_.size] | 0), size: a[o + K_.size], fragile: !!a[o + K_.fragile] }; pp.set(i, c); } if (c.x === a[o] && c.z === a[o + 2] && c.y === a[o + 1]) continue; c.x = a[o]; c.y = a[o + 1]; c.z = a[o + 2]; c.yaw = a[o + 3]; W.props.set(key, c); }
