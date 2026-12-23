@@ -23,7 +23,7 @@ export class Transit {
   // ---- journey planner: is a bus or a train quicker than walking? ----
   plan(from, to, pace, noBus) {
     const c = this.sim.city, D = c.to(to).d, m = this.sim.min; let best = null; if (this.stops.length && !noBus && m > 330 && m < 1340) { const a_ = [], b_ = []; for (const s of this.stops) { a_.push(c.to(s.node).d[from] / pace * 1.3); b_.push(D[s.node] / pace * 1.3); } for (const a of this.stops) if (a_[a.k] < 110) for (const b of this.stops) if (a !== b && b_[b.k] < 110) { let r = b.pos - a.pos; if (r < 0) r += this.loopLen; const t = a_[a.k] + b_[b.k] + this.lap / 6 + r / this.loopLen * this.lap; if (!best || t < best.t) best = { kind: 'bus', a: a.k, b: b.k, t }; } }
-    for (const a of this.stations) for (const b of this.stations) { if (a === b) continue; const t = c.to(a.gate).d[from] / pace + D[b.gate] / pace + this.period / this.nT + 25 + Math.abs(a.x - b.x) / 11; if (!best || t < best.t) best = { kind: 'train', a: a.i, b: b.i, t }; } return best;
+    if (m < 90 || m > 282) for (const a of this.stations) for (const b of this.stations) { if (a === b) continue; const t = c.to(a.gate).d[from] / pace + D[b.gate] / pace + this.period / this.nT + 25 + Math.abs(a.x - b.x) / 11; if (!best || t < best.t) best = { kind: 'train', a: a.i, b: b.i, t }; } return best;
   }
   stopFor(node, R) { if (node < 0) return R.i(this.stations.length); const D = this.sim.city.to(node).d; let b = 0, bd = 1e9; for (const s of this.stations) if (D[s.gate] < bd) { bd = D[s.gate]; b = s.i; } return b; }
   nearStation(node) { return this.stopFor(node, this.sim.R); }

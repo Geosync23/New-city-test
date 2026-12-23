@@ -51,10 +51,16 @@ export class City {
   /** route table towards a node: hop[i] = which of i's neighbours to take (255 = none), d[i] = length */
   to(dest) {
     let t = this.tables.get(dest); this.use = (this.use || 0) + 1; if (t) { t.u = this.use; return t; } if (this.tables.size > 640) { const old = [...this.tables].sort((a, b) => a[1].u - b[1].u); for (let i = 0; i < 80; i++) this.tables.delete(old[i][0]); }
-    const N = this.N, hop = new Uint8Array(N).fill(255), d = new Float32Array(N).fill(1e9), done = new Uint8Array(N), h = new Heap(); d[dest] = 0; h.push(0, dest);
-    while (h.size) { const u = h.pop(); if (done[u]) continue; done[u] = 1; for (let i = this.off[u]; i < this.off[u + 1]; i++) { const v = this.adj[i], c = d[u] + this.cost[i]; if (c < d[v]) { d[v] = c; for (let j = this.off[v]; j < this.off[v + 1]; j++) if (this.adj[j] === u && this.kind[j] === this.kind[i]) hop[v] = j - this.off[v]; h.push(c, v); } } }
-    t = { hop, d, u: this.use }; this.tables.set(dest, t); return t;
+    // Dijkstra with a flat binary heap in shared arrays: this runs often, so no garbage
+    const N = this.N, hop = new Uint8Array(N).fill(255), d = new Float32Array(N).fill(1e9), off = this.off, adj = this.adj, cost = this.cost, back = this.back ||= this.backs(), M = adj.length + 16, K = this.hk ||= new Float32Array(M), V = this.hv ||= new Int32Array(M); let n = 1; d[dest] = 0; K[0] = 0; V[0] = dest;
+    while (n) {
+      const u = V[0], ku = K[0], k = K[--n], v0 = V[n]; let i = 0; for (; ;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && K[c + 1] < K[c]) c++; if (K[c] >= k) break; K[i] = K[c]; V[i] = V[c]; i = c; } K[i] = k; V[i] = v0; if (ku > d[u]) continue;
+      for (let e = off[u], z = off[u + 1]; e < z; e++) { const v = adj[e], f = Math.fround(ku + cost[e]); if (f < d[v]) { d[v] = f; hop[v] = back[e]; let j = n++; while (j) { const p = (j - 1) >> 1; if (K[p] <= f) break; K[j] = K[p]; V[j] = V[p]; j = p; } K[j] = f; V[j] = v; } }
+    }
+    this.built = (this.built || 0) + 1; t = { hop, d, u: this.use }; this.tables.set(dest, t); return t;
   }
+  /** for every directed edge u->v: which of v's neighbours leads back to u */
+  backs() { const o = this.off, A = this.adj, b = new Uint8Array(A.length); for (let u = 0; u < this.N; u++) for (let e = o[u]; e < o[u + 1]; e++) { const v = A[e]; for (let j = o[v]; j < o[v + 1]; j++) if (A[j] === u && this.kind[j] === this.kind[e]) b[e] = j - o[v]; } return b; }
   len(a, b) { return this.to(b).d[a]; }
 
   // ---- driving -------------------------------------------------------------------------------------------------

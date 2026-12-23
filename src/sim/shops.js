@@ -16,7 +16,7 @@ export class Shops {
       else if (sp.kind === 'pallet' && B.kind === 'grocery') B.pallets.push(s.id); else continue; S.stock[s.id] = e;
       if (!e.display) for (const it of e.kinds) sim.make(e.items, it, Math.floor(e.cap / e.kinds.length * .8)); else if (e.kinds[0]) sim.make(e.items, e.kinds[0], 1);
     }
-    for (const B of S.biz) { for (const it of this.range(B)) sim.make(B.back, it, B.kind === 'cafe' ? 30 : this.target(B) * .6 | 0); if (B.kind === 'cafe') for (const it of CAFE) sim.make(B.ready, it, 8); }
+    for (const B of S.biz) { for (const it of this.range(B)) sim.make(B.back, it, B.kind === 'cafe' ? 30 : this.target(B) * (B.kind === 'grocery' ? 1.3 : .6) | 0); if (B.kind === 'cafe') for (const it of CAFE) sim.make(B.ready, it, 8); }
   }
   range(B) { return B.kind === 'grocery' || B.kind === 'clothes' ? B.shelves.flatMap(id => this.sim.S.stock[id].kinds) : B.kind === 'cafe' ? CAFE : B.kind === 'theatre' ? BAR : []; }
   target(B) { return B.kind === 'cafe' ? 45 : B.kind === 'theatre' ? 36 : B.kind === 'clothes' ? 6 : 90; }

@@ -102,7 +102,7 @@ function leisure(sim, p) {
     if (openFor(sim, K.cafe, 60) && p.money > 45 && grown && !(p.skip > S.t) && crowd(sim) < 9) opt((1 - n.social) * .8 * left, () => sim.shops.cafeVisit(p, 'Meeting people over coffee'));
     if (n.social < .6 && !soon) opt((.9 - n.social) * .9, () => visit(sim, p) || outing(sim, p));
     if (p.age > 17 && p.money > 260) { if (openFor(sim, K.clothes, 70)) opt(.22 * left * (1.2 - n.fun), () => sim.shops.shopVisit(p, K.clothes)); if (p.money > 420 && openFor(sim, K.furniture, 70)) opt(.16 * left * (1.2 - n.fun), () => sim.shops.shopVisit(p, K.furniture)); }
-    if (sim.theatre?.b >= 0 && p.age > 9 && p.money > 40 && p.ticket !== S.day && !(p.work === sim.kinds.theatre) && sim.theatre.canSell(p) && R.chance(.5)) opt((1.18 - n.fun) * 1.2 * left, () => sim.theatre.buyVisit(p));
+    if (sim.theatre?.b >= 0 && p.age > 9 && p.money > 40 && p.ticket !== S.day && !(p.work === sim.kinds.theatre) && sim.theatre.canSell(p) && R.chance(.5)) opt((1.2 - n.fun) * 1.7 * left, () => sim.theatre.buyVisit(p));
     opt((1.1 - n.fun) * 1.05 * left * (sim.rain ? .3 : 1), () => outing(sim, p));
   }
   if (grown && p.at === 'home' && p.money > 90 && !h.ordered && R.chance(.05)) { const it = R.pick(sim.mail); sim.depot.order(p, it.id, 1); }

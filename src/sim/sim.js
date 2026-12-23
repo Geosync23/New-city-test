@@ -82,8 +82,8 @@ export class Sim {
   tick(dt = DT) {
     const S = this.S, m0 = Math.floor(this.min); S.t += dt; S.k++; if (this.min < m0) { S.day++; this.emit({ type: 'day', day: S.day }); } const minute = Math.floor(this.min) !== m0;
     const c = this.city; for (const x of c.crossings) x.n = 0; this.head.fill(0); for (const p of S.people) { if (p.xing >= 0) c.crossings[p.xing].n++; if (p.vis && p.veh < 0) { const h = (Math.floor(p.x / G) * 73 + Math.floor(p.z / G) * 1009) & (HN - 1); this.next[p.id] = this.head[h]; this.head[h] = p.id + 1; } }
-    this.obstacles(); this.traffic.update(dt); this.transit.tick(dt); stepLifts(this, dt); this.depot.tick(dt); this.theatre.tick(dt); for (const T of S.trucks) this.truck(T, dt);
-    for (const p of S.people) { if ((S.k + p.id) % 10 === 0) this.needs(p); if (!p.q.length && p.lift < 0) brain(this, p); if (p.q.length) stepBody(this, p, dt); }
+    c.built = 0; this.obstacles(); this.traffic.update(dt); this.transit.tick(dt); stepLifts(this, dt); this.depot.tick(dt); this.theatre.tick(dt); for (const T of S.trucks) this.truck(T, dt);
+    for (const p of S.people) { if ((S.k + p.id) % 10 === 0) this.needs(p); if (!p.q.length && p.lift < 0 && c.built < 3) brain(this, p); if (p.q.length) stepBody(this, p, dt); }
     this.doorsStep(dt); this.player.tick(dt); if (minute) { this.shops.minute(); this.depot.minute(); this.theatre.minute(); this.player.minute(); if (Math.floor(this.min) === 480) bills(this); calls(this); }
   }
   needs(p) {

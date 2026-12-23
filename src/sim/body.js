@@ -87,6 +87,7 @@ export function stepBody(sim, p, dt) {
   for (let k = 0; k < 6; k++) {
     const op = p.q[0]; if (!op) return false; if (op[0] === 'fn') { p.q.shift(); p.st = null; const f = FN[op[1]]; if (!f) throw new Error('no fn ' + op[1]); f(sim, p, ...op.slice(2)); continue; }
     if (op[0] === 'say') { p.q.shift(); p.st = null; say(p, op[1], op[2]); continue; }
+    if (p.xing >= 0 && p.nx >= 0 && p.veh < 0 && (op[0] === 'do' || op[0] === 'wait')) { /* nobody stops to do something in the middle of a crossing */ const b = sim.city.nodes[p.nx], v = pace(p) * 1.15; p.speed = v; p.anim = A.walk; if (moveTo(sim, p, p.tx, b[1], p.tz, v, dt)) { p.node = p.nx; p.nx = -1; p.xing = -1; p.place = sim.city.place[p.node]; } return true; }
     const f = OPS[op[0]]; if (!f) throw new Error('no op ' + op[0]); if (!f(sim, p, op, dt)) return true; if (p.q[0] === op) p.q.shift(); p.st = null; p.scoot = 0; if (op[0] !== 'hide' && op[0] !== 'show') return true;
   }
   return true;
