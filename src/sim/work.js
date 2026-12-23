@@ -15,7 +15,7 @@ export const WORK = {
   },
   grocer(sim, p) { const b = p.work, n = tillers(sim, b); if (n < 1 || queued(sim, b) > n * 3) return WORK.cashier(sim, p); if (sim.R.chance(.8)) return WORK.packer(sim, p); const s = pickFree(sim, b, sim.R.chance(.4) ? 'office' : 'shelf', p); if (!s) return; wgo(sim, p, s, s.kind === 'office' ? 'Checking the order book' : 'Straightening the shelves').push(['do', s.kind === 'office' ? A.type : A.pick, 12]); },
   packer(sim, p) {
-    const S = sim.S, b = p.work, B = S.biz[b]; if (queued(sim, b) > 3 && tillers(sim, b) < sim.city.of(b, 'till').length && p.job !== 'cashier') return WORK.cashier(sim, p); let low = null, lv = .8;
+    const S = sim.S, b = p.work, B = S.biz[b]; if (queued(sim, b) > 3 && p.job !== 'cashier' && sim.city.of(b, 'till').some(t => S.spotBy[t.i] === -1 || S.spotBy[t.i] === p.id)) return WORK.cashier(sim, p); let low = null, lv = .8;
     for (const id of B.shelves) { const s = S.stock[id]; if (S.spotBy[s.spot] !== -1 && S.spotBy[s.spot] !== p.id) continue; for (const it of s.kinds) { const f = (s.items[it] || 0) / (s.cap / s.kinds.length); if (f < lv && (B.back[it] || 0) > 0 && !S.people.some(o => o.work === b && o.fill === it)) { lv = f; low = [s, it]; } } }
     if (low) { const [s, it] = low, r = rackFor(sim, b, it), nm = PROD[it].name.toLowerCase(); p.fill = it; wgo(sim, p, r, `Fetching ${nm} from the stockroom`, 'The shelf is running low').push(['do', A.pick, 1.6], ['fn', 'crateOut', it, Math.min(24, Math.ceil(s.cap / s.kinds.length) - (s.items[it] || 0))], ['say', `Filling up ${nm}`], ['go', s.spot], ['do', A.stack, 3.5, O.box], ['fn', 'crateIn', s.id]); return; }
     const pal = B.pallets.find(id => sum(S.stock[id].items) > 0 && S.spotBy[S.stock[id].spot] === -1); if (pal && !p.again) return WORK.stockman(sim, p); const s = some(sim, p, b, ['shelf', 'basket', 'stock', 'rack']); if (s) wgo(sim, p, s, 'Sweeping the floor').push(['do', A.sweep, 11, O.broom], ['do', A.idle, 1, 0]);
@@ -42,9 +42,15 @@ export const WORK = {
   // ---- streets ----
   gardener(sim, p) { const s = near(sim, p, sim.city.sights.filter(s => sim.S.spotBy[s.i] === -1 && s.kind !== 'busker')); if (s) wgo(sim, p, s, sim.R.pick(['Raking leaves', 'Trimming the hedges', 'Planting bulbs']), 'Keeps the parks in shape').push(['do', A.sweep, 22, O.broom], ['do', A.idle, 1, 0]); },
   sweeper(sim, p) { const n = sim.paveNode(p); if (p.at !== 'work') { travel(sim, p, n); p.q.push(['node', n], ['fn', 'clockIn']); return; } release_(sim, p); say(p, 'Sweeping the pavement', 'Autumn never stops'); p.q.push(['node', n], ['do', A.sweep, 14, O.broom], ['do', A.idle, .5, 0]); },
+  vendor(sim, p) {
+    const C = sim.city, k = p.jobN, s = k < 5 ? C.of(-1, 'stallkeeper')[k] : C.of(-1, k === 5 ? 'icecream' : 'newsstand')[0]; if (!s) return; const goods = [['apples', 'greens'], ['cheese', 'eggs'], ['flowers'], ['cake', 'bread'], ['book', 'vinyl', 'teapot'], ['icecream'], ['paper']][k], word = ['the fruit stall', 'the cheese stall', 'the flower stall', 'the cake stall', 'the curiosity stall', 'the ice cream cart', 'the newsstand'][k];
+    if (p.at !== 'work') { const f = k < 5 ? 0 : 1.9, x = s.x - Math.sin(s.yaw) * f, z = s.z - Math.cos(s.yaw) * f; travel(sim, p, s.node); say(p, 'On the way to work', `Opens ${word} at half past eight`); if (f) p.q.push(['pt', s.node, x, s.y, z, s.yaw + Math.PI]); else p.q.push(['go', s.i]); p.q.push(['fn', 'clockIn'], ['fn', 'setUp', goods]); return; }
+    say(p, `Selling at ${word}`, `${sum(p.wares || {})} pieces left today`); p.q.push(['do', sim.R.pick([A.idle, A.wave, A.stack, A.talk]), 8]);
+  },
   busker(sim, p) { const s = near(sim, p, sim.city.sights.filter(s => (s.kind === 'busker' || s.kind === 'fountain' || s.kind === 'bench') && sim.S.spotBy[s.i] === -1)); if (!s) return; wgo(sim, p, s, 'Playing music in the street', 'Lives from what people throw into the hat').push(['do', A.play, 60, O.violin, 0], ['fn', 'tips'], ['do', A.bow, 2, 0, 0]); },
   busdriver(sim, p) { sim.transit.driver(p); }, cabbie(sim, p) { sim.transit.cabbie(p); }, commuter(sim, p) { sim.transit.commute(p); },
 };
+FN.setUp = (sim, p, l) => { p.wares ||= {}; for (const it of l) { const n = Math.ceil(24 / l.length) - (p.wares[it] || 0); if (n > 0) { sim.make(p.wares, it, n); pay(sim, p, sim.S.world, PROD[it].cost * n); } } };
 const release_ = (sim, p) => { if (p.hold >= 0) { sim.S.spotBy[p.hold] = -1; p.hold = -1; } };
 const near = (sim, p, l) => { let b = null, bd = 1e9; for (const s of l) { const d = Math.hypot(s.x - p.x, s.z - p.z) + sim.R.r(0, 70); if (d < bd) { bd = d; b = s; } } return b; };
 export const tillers = (sim, b) => sim.city.of(b, 'till').filter(t => { const i = sim.S.spotBy[t.i]; return i >= 0 && sim.S.people[i].on; }).length;

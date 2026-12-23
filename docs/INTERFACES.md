@@ -86,7 +86,8 @@ sim.send({type:'invite',...})  // same as cmd, no answer
 `use{what:'cook'|'eat'|'shower'|'nap'|'gym'|'sofa'|'music'|'view',quality 0..1,item?,items?}` - `place{id,x,y,z,rot}` / `unplace{id}` furniture -
 `cab{x?,z?}` drives to you, event `cabHere{veh}`; `ride{veh,to:{x,z}}` - `enterVeh{veh,seat?}` / `exitVeh{}` -> `{x,y,z}` (own car, van, cab, bus or train while doors are open) -
 `shift{on}` -> `{van,parcels}`; `pick{id}` / `drop{to:'van'|'floor',x,y,z}`; `deliver{id,person?}` -> `{stars,tip,line}`; `knock{b}` -> the recipient really comes, or `{ok:false,why,neighbour}` -
-`lift{id,floor}` - `fly{line,to}` `spot{x,z}` helping backstage, event `cueScore`.
+`lift{id,floor}` - `fly{line,to}` `spot{x,z}` helping backstage, event `cueScore` - `collect{}` picks up your parcels at the concierge (`sim.player.waiting` = how many, `waitingIds`) - `give{item,n}` story presents, also `item:'ticket'` - `pay{amount,why}` / `earn{amount,why}` - `direct{id|key,to:spotId|{x,y,z,place},min,doing,why}` borrows somebody for the story, even from work.
+Market stalls, ice cream cart, newsstand: `ask('vendor',{x,z})` -> `{id,name,wares:[{item,name,price,n}]}`, then `buy{item,n}`; traders are there 8:30-17:00. More events: `arrived{id,key}` guest has reached the place, `premiere{title}`, `day{day}`. `sim.theatre.title` is tonight's piece. Tests: `node test/sim/days.test.mjs 3`, `node test/sim/player.test.mjs`. After changing `src/sim`, `src/shared` or `src/people/look.js`: `npm run worker`. For screenshots `?test&simmin=1183` starts the town at that minute.
 
 **Bus events** (`G.bus`, all prefixed `sim:`): `wake cabHere parcelReady parcelDelivered orderShipped knock message{from,text} hello{id} honk trainArrive trainLeave busArrive showStart cue applause showEnd shopOpen shopClose needLow paid cueScore news{text}`
 
