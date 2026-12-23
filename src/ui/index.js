@@ -32,7 +32,7 @@ export async function createUI(G) {
   function sheet(title, { foot = '', x = true, head = '' } = {}) { const s = shade('', x), e = h(`<section class="sheet" role="dialog" aria-label="${esc(title)}"><header><h2>${esc(title)}</h2>${head}${x ? `<button class="xb" aria-label="Close">${icon('x', 24)}</button>` : ''}</header><div class="scroll"></div>${foot ? `<footer>${foot}</footer>` : ''}</section>`, s); if (x) e.querySelector('.xb').onclick = () => { snd('tap'); s.esc(); }; return { s, e, body: e.querySelector('.scroll'), foot: e.querySelector('footer'), close: s.close }; }
 
   // ---- dialogue
-  let dlg = null, lastWho = null; const queue = []; let busy = false;
+  let stripE = null, stripK = '', dlg = null, lastWho = null; const queue = []; let busy = false;
   async function say(o) {
     const id = o.key ?? o.id, who = o.name || (id === 'player' ? 'You' : G.life?.person?.(id)?.name?.split(' ')[0]) || '', txt = String(o.text ?? ''), pic = o.look ? G.life?.portrait?.(o.look, o.mood) : id != null ? G.life?.portraitOf?.(id, o.mood || 'neutral') : '';
     clearTimeout(say.t); if (!dlg) { dlg = h('<div class="dlg" data-ui></div>', root); open.add(dlg); } const me = id === 'player'; dlg.className = 'dlg' + (me ? ' me' : ''); dlg.classList.remove('gone');
@@ -51,6 +51,10 @@ export async function createUI(G) {
     say: o => new Promise((res, rej) => { queue.push(async () => { try { res(await say(typeof o === 'string' ? { text: o } : o)); } catch (e) { rej(e); } }); (async () => { if (busy) return; busy = true; while (queue.length) await queue.shift()(); busy = false; })(); }),
     toast(text, o = {}) { if (typeof o === 'string') o = { tone: o }; const last = toasts.lastChild; if (last && last.dataset.t === text && !last.classList.contains('out')) return; while (toasts.children.length > 2) toasts.firstChild.remove(); const e = h(`<div class="toast ${o.tone || ''}">${icon(o.icon || (o.tone === 'good' ? 'check' : o.tone === 'bad' ? 'x' : 'bell'), 22)}<span>${esc(text)}</span></div>`, toasts); e.dataset.t = text; if (o.run) { e.dataset.ui = 1; e.onclick = () => { e.remove(); o.run(); }; } snd(o.sound || (o.tone === 'bad' ? 'nope' : 'pop'), { vol: 0.4 }); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 260); }, o.ms || 2600 + text.length * 38); },
     async banner(text, sub, ms = 2600) { const b = h(`<div class="banner"><h1>${esc(text)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>`, root); await wait(ms); b.classList.add('out'); setTimeout(() => b.remove(), 520); },
+    /** morning routine: a few small ticks under the ticket */
+    strip(l) { const k = l ? l.map(q => q.id + q.done).join() : ''; if (k === stripK) return; stripK = k; if (!l) { stripE?.remove(); stripE = null; return; } stripE ||= h('<div class="strip"></div>', hud); stripE.innerHTML = '<b>Morning</b>' + l.map(q => `<span class="${q.done ? 'on' : ''}" title="${esc(q.label)}">${icon(q.done ? 'check' : q.icon, 20)}</span>`).join(''); layout(true); },
+    /** an enamel street sign, for a moment */
+    sign(name, sub) { root.querySelector('.esign')?.remove(); const e = h(`<div class="esign"><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>`, root); snd('goal', { vol: 0.25 }); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 400); }, 3200); },
     async fade(on, ms = 560) { black.classList.toggle('on', !!on); await wait(ms); },
     speedo(v) { speed = v; }, hint(t) { if (t === hintT) return; hintT = t; hintEl.classList.toggle('on', !!t); if (t) hintEl.textContent = t; }, setHud(on) { ui.hudOff = Math.max(0, ui.hudOff + (on ? -1 : 1)); },
     /** card with buttons; resolves to the id, or null when closed */
@@ -69,7 +73,7 @@ export async function createUI(G) {
       void cashT; if (speed == null) spd.hidden = true; else { spd.hidden = false; spd.firstChild.textContent = Math.round(Math.abs(speed)); } marker(dt); tagTick(dt); ui.phone.update(dt);
     },
   };
-  let ly = 0; function layout() { const b = tick.offsetHeight; if (b !== ly) { ly = b; const o = tick.offsetTop; row2.style.top = `${o + b + 11}px`; toasts.style.top = `${o + b + 66}px`; } }
+  let ly = 0; function layout(f) { const b = tick.offsetHeight; if (stripE) stripE.style.top = `${tick.offsetTop + b + 64}px`; if (b !== ly || f) { ly = b; const o = tick.offsetTop; row2.style.top = `${o + b + 11}px`; toasts.style.top = `${o + b + 66}px`; } }
   const dist = () => { const a = G.goal?.at, p = G.player?.pos; if (!a || !p) return ''; const d = Math.hypot(a.x - p.x, a.z - p.z), up = a.y - p.y; return d < 6 && Math.abs(up) > 2.5 ? (up > 0 ? 'upstairs' : 'downstairs') : d > 950 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / (d > 40 ? 5 : 1)) * (d > 40 ? 5 : 1) + ' m'; };
   // ---- goal marker
   const mk = h(`<div class="mk"><div class="pin">${icon('pin', 20)}</div><span></span></div>`, marks), v = G.THREE ? new G.THREE.Vector3() : null; let edge = null, mt = 0; mk.style.display = 'none';

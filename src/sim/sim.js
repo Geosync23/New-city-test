@@ -66,7 +66,7 @@ export class Sim {
   dockSpot(b) { return this.city.of(b, 'dockin')[0] || this.city.of(b, 'dock_in')[0] || this.city.of(b, 'dock')[0] || this.city.of(b, 'stock')[0]; }
   liftStop(li, node) { return this.stopIx[li].get(node) ?? 0; }
   doorPing(i) { this.doorT[i] = 1.1; }
-  playerInDoor(L) { const p = this.S.player, a = L.yaw ?? this.city.map.lifts.find(l => l.id === L.id)?.yaw ?? 0, dx = p.x - L.x, dz = p.z - L.z, f = -dx * Math.sin(a) - dz * Math.cos(a), s = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); return p.veh < 0 && Math.abs(p.y - L.y) < 1.5 && s < L.hx + .2 && f > L.hz - .3 && f < L.hz + .5; }   // only the threshold blocks the door, not the walls of the cab
+  playerInDoor(L) { const p = this.S.player, a = L.yaw ?? this.city.map.lifts.find(l => l.id === L.id)?.yaw ?? 0, dx = p.x - L.x, dz = p.z - L.z, f = -dx * Math.sin(a) - dz * Math.cos(a), s = Math.abs(dx * Math.cos(a) - dz * Math.sin(a)); return p.veh < 0 && Math.abs(p.y - L.y) < 1.5 && s < L.hx + .2 && f > L.hz - .02 && f < L.hz + .5; }   // only the threshold blocks the door, not the walls of the cab
   paveNode(p) { const c = this.city; let b = this.pave[0], bd = 1e9; for (let i = 0; i < 12; i++) { const n = this.R.pick(this.pave), N = c.nodes[n], d = Math.abs(Math.hypot(N[0] - p.x, N[2] - p.z) - 25); if (d < bd) { bd = d; b = n; } } return b; }
   /** walkers make room for each other and for the player */
   avoid(p, v, dt) {
