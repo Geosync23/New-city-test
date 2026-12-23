@@ -44,10 +44,10 @@ export function createNav(map, space) {
   /** list of points from a to b (a excluded) */
   function path(a, b) {
     a = { x: a.x, y: a.y, z: a.z }; const d = Math.hypot(a.x - b.x, a.z - b.z); if (d < 40 && clear(a, b)) return Object.assign([{ ...b }], { reached: true });
-    if (d < 28) { const l = pull(local(a, b)); if (l.reached) return Object.assign(l.slice(1), { reached: true }); }
+    if (d < 7 && Math.abs(a.y - b.y) < 1.6) { const l = pull(local(a, b, 0.5, 420)); if (l.reached) return Object.assign(l.slice(1), { reached: true }); }
     let g = graph(a, b); if (g) { g = smoothPath(g);
       while (g.length > 1 && !g[1].lift && Math.hypot(g[1].x - a.x, g[1].z - a.z) < 45 && clear(a, g[1])) g.shift(); while (g.length > 1 && !g[g.length - 1].lift && clear(g[g.length - 2], b)) g.pop();
-      const head = clear(a, g[0]) ? [] : pull(local(a, g[0], 0.5, 3000)).slice(1), e = g[g.length - 1], tail = clear(e, b) ? [{ ...b }] : pull(local(e, b)).slice(1); return Object.assign([...head, ...g, ...tail], { reached: true });
+      const head = clear(a, g[0]) ? [] : pull(local(a, g[0], 0.5, 260)).slice(1), e = g[g.length - 1], tail = clear(e, b) ? [{ ...b }] : pull(local(e, b, 0.5, 260)).slice(1); return Object.assign([...head, ...g, ...tail], { reached: true });
     }
     const l = pull(local(a, b, d > 40 ? 1 : 0.5, 9000)); return Object.assign(l.slice(1), { reached: l.reached });
   }

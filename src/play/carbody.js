@@ -1,8 +1,8 @@
 // Arcade car with weight: pure logic (tested in node). Forward = (-sin a, -cos a).
 import { clamp, damp, spring, wrap, yawOf } from './util.js';
 export const CARS = {
-  car: { vmax: 23, acc: 9.5, brake: 24, rmin: 4.6, lat: 13.5, grip: 8.5, L: 4.3, W: 1.85, base: 2.55, track: 1.55, roll: 0.0105, squat: 0.0075, h: 1.4 },
-  van: { vmax: 18.5, acc: 6.6, brake: 19, rmin: 5.6, lat: 10, grip: 7.2, L: 5.4, W: 2.05, base: 3.3, track: 1.7, roll: 0.0155, squat: 0.0085, h: 2.4 },
+  car: { vmax: 23, acc: 9.5, brake: 24, rmin: 4.6, lat: 16, grip: 8.5, L: 4.3, W: 1.85, base: 2.55, track: 1.55, roll: 0.0088, squat: 0.0075, h: 1.4 },
+  van: { vmax: 18.5, acc: 6.6, brake: 19, rmin: 5.6, lat: 11.5, grip: 7.2, L: 5.4, W: 2.05, base: 3.3, track: 1.7, roll: 0.0155, squat: 0.0085, h: 2.4 },
 };
 export function createCarBody(space, kind = 'car', opt = {}) {
   const K = { ...CARS[kind] }, c = {
