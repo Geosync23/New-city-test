@@ -30,7 +30,7 @@ export function createCam(G) {
   }
   function update(dt) {
     t += dt; const p = G.player, car = p.vehicle; let fov = 50, rawF = false; c.through = 0; c.bank = damp(c.bank, 0, 5, dt); c.cut = null;
-    const drive = p.state === 'drive' && car, ride = p.state === 'ride'; c.inside = p.room ?? null; c.lookT += dt; c.orbit.t += dt;
+    const drive = (p.state === 'drive' || p.state === 'act') && !!car, ride = p.state === 'ride'; c.inside = p.room ?? null; c.lookT += dt; c.orbit.t += dt;
     if (first) { focus.set(p.pos.x, p.pos.y + 1.4, p.pos.z); Y.x = p.pos.y; Y.v = 0; }
     const shot = c.shots[c.shots.length - 1];
     if (drive) {
