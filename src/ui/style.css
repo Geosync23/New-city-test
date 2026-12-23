@@ -76,3 +76,4 @@ button.tick{text-align:left}.tick .stub{--r:7px;flex:none;width:86px;background:
 .ttl .load{position:absolute;left:0;right:0;bottom:calc(26px + var(--pb,0px));text-align:center;font-weight:700;font-size:19px;text-shadow:0 1px 6px #3a1420}@media (max-height:520px){.ttl .menu{left:auto;width:340px;bottom:18px;gap:9px}.ttl .menu .btn{min-height:50px}.ttl h1{top:18px}}
 .black{position:absolute;inset:0;background:#17100e;opacity:0;transition:opacity .55s;z-index:41;pointer-events:none}.black.on{opacity:1}
 @media (prefers-reduced-motion:reduce){.nc *,.nc *::before,.nc *::after{animation-duration:.01s!important;animation-iteration-count:1!important}}
+.nametag.says{white-space:normal;width:max-content;max-width:min(270px,70vw);border-radius:14px 14px 14px 4px;text-align:left}.nametag.says small{line-height:1.25}
