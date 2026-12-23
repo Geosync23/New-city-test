@@ -27,12 +27,12 @@ export function createCarBody(space, kind = 'car', opt = {}) {
         else vf = Math.abs(vf) < 0.35 ? damp(vf, 0, 10, dt) : vf - Math.sign(vf) * (1.1 + Math.abs(vf) * 0.09) * dt;
         if (Math.abs(vf) > 0.4 || Math.abs(th) > 0.05) vf -= 9.8 * Math.sin(c.gPitch) * 0.42 * dt; if (inp.hand) vf = damp(vf, 0, 0.75, dt);
         // slide: handbrake, or steering hard while fast
-        if (!c.drift && ((inp.hand && sp > 6 && Math.abs(c.steer) > 0.25) || (Math.abs(c.steer) > 0.96 && sp > K.vmax * 0.72 && th > -0.3))) { c.drift = true; c.driftT = 0; vr -= Math.sign(c.steer) * sp * 0.10; }
+        if (!c.drift && ((inp.hand && sp > 6 && Math.abs(c.steer) > 0.25) || (Math.abs(c.steer) > 0.96 && sp > K.vmax * (0.72 - 0.14 * (c.wet || 0)) && th > -0.3))) { c.drift = true; c.driftT = 0; vr -= Math.sign(c.steer) * sp * 0.10; }
         const sl = Math.atan2(vr, Math.max(2, Math.abs(vf))); c.slip = sl; if (c.drift) { c.driftT += dt; if ((!inp.hand && Math.abs(sl) < 0.10 && c.driftT > 0.25) || sp < 4) { c.drift = false; if (c.driftT > 0.7 && th > 0) c.kick = Math.min(1, c.driftT / 2); } }
         if (c.kick > 0) { vf += c.kick * 9 * dt; c.kick = Math.max(0, c.kick - dt * 2.2); }
         const v = Math.abs(vf), max = Math.min(v / K.rmin, K.lat / Math.sqrt(heavy) * (c.drift ? 1.75 : 1) / Math.max(v, 1)), want = -c.steer * max * Math.sign(vf || 1) - (c.drift ? clamp(sl, -1, 1) * (inp.hand ? 0.35 : 1.0) : 0);
         c.yawRate = damp(c.yawRate, want, c.drift ? 5.5 : 10.5 / Math.sqrt(heavy), dt);
-        const vr1 = damp(vr, 0, c.drift ? (inp.hand ? 1.7 : 2.6) : v < 5 ? 15 : K.grip, dt); vf += Math.sign(vf) * Math.abs(vr - vr1) * (c.drift ? 0.55 : 0.3); vr = vr1; c.skid = c.drift ? clamp(0.25 + Math.abs(vr) / 5) : c.braking && th < -0.8 && vf > 8 ? 0.55 : th > 0.9 && vf > 0.2 && vf < 3.6 && !inp.hand ? 0.3 : inp.hand && sp > 3 ? 0.5 : 0;
+        const vr1 = damp(vr, 0, (c.drift ? (inp.hand ? 1.7 : 2.6) : v < 5 ? 15 : K.grip) * (1 - 0.32 * (c.wet || 0)), dt); vf += Math.sign(vf) * Math.abs(vr - vr1) * (c.drift ? 0.55 : 0.3); vr = vr1; c.skid = c.drift ? clamp(0.25 + Math.abs(vr) / 5) : c.braking && th < -0.8 && vf > 8 ? 0.55 : th > 0.9 && vf > 0.2 && vf < 3.6 && !inp.hand ? 0.3 : inp.hand && sp > 3 ? 0.5 : 0;
       } else { c.yawRate = damp(c.yawRate, 0, 0.6, dt); c.skid = 0; }
       c.vx = fx * vf + rx * vr; c.vz = fz * vf + rz * vr; c.yaw += c.yawRate * dt; const sr = Math.sin(c.yaw), cr = Math.cos(c.yaw);
       // body motion

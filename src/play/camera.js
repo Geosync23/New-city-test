@@ -25,9 +25,11 @@ export function createCam(G) {
   };
   const from = { eye: new V(), q: new THREE.Quaternion(), fov: 50, T: 0.7 }, q1 = new THREE.Quaternion(), M = new THREE.Matrix4(), up = new V(0, 1, 0); const viewO = { eye, look, fov: 50, focus, k: null }; const clr = { a: null, b: null, r: 0.55 }; let side = 0, dk = null; let first = true, chaseYaw = 0, t = 0;
   const vfov = h => { const a = camera.aspect; return a >= 1 ? h : clamp(2 * Math.atan(Math.tan(h * Math.PI / 360) * Math.min(1.75, 0.95 / a)) * 180 / Math.PI, h, 74); };
-  function clip(px, py, pz) { // spring arm: shorten quickly, recover slowly
-    const r = G.space ? G.space.ray(focus.x, focus.y, focus.z, px, py, pz, 0.16) : 1; return r;
+  /** share of the way from a to b that is free. Windows are open for people's eyes, not for the camera: indoors it stays in the house */
+  let house = null, hx = 1e9, hz = 0; function sight(ax, ay, az, bx, by, bz, pad = 0.16) {
+    let r = G.space ? G.space.ray(ax, ay, az, bx, by, bz, pad) : 1; if (c.inside != null && G.map?.buildingAt) { if (Math.abs(ax - hx) + Math.abs(az - hz) > 0.3) { hx = ax; hz = az; house = G.map.buildingAt(ax, az); } const h = house; if (h && !h.open) { const X0 = h.x0 + 0.42, X1 = h.x1 - 0.42, Z0 = h.z0 + 0.42, Z1 = h.z1 - 0.42, dx = bx - ax, dz = bz - az; if (ax > X0 && ax < X1 && az > Z0 && az < Z1) { if (bx > X1) r = Math.min(r, (X1 - ax) / dx); if (bx < X0) r = Math.min(r, (X0 - ax) / dx); if (bz > Z1) r = Math.min(r, (Z1 - az) / dz); if (bz < Z0) r = Math.min(r, (Z0 - az) / dz); } } } return r;
   }
+  const clip = (px, py, pz) => sight(focus.x, focus.y, focus.z, px, py, pz);
   function update(dt) {
     t += dt; const p = G.player, car = p.vehicle; let fov = 50, rawF = false; c.through = 0; c.bank = damp(c.bank, 0, 5, dt); c.cut = null;
     const drive = (p.state === 'drive' || p.state === 'act') && !!car, ride = p.state === 'ride'; c.inside = p.room ?? null; c.lookT += dt; c.orbit.t += dt;
@@ -51,7 +53,7 @@ export function createCam(G) {
       const sp = p.speed || 0; spring(Y, p.pos.y + (p.visY || 0), 17, 0.95, dt); const port = camera.aspect < 1;
       if (c.lookT > 1.4 && sp > 0.8) { const w = wrap(p.yaw - c.yaw), side = Math.abs(w) < 2.3 ? 1 : 0; c.yaw = wrap(c.yaw + w * side * (1 - Math.exp(-dt * (0.55 + sp * 0.22)))); c.pitch = damp(c.pitch, 0.23, 0.8, dt); }
       const inside = c.inside != null, D = Math.min(c.dist, inside ? 3.4 : 9) * (port ? 1.12 : 1) + sp * 0.10; const sh = (inside ? 0.22 : 0.36) * clamp((c.arm - 0.5) / 1.5), rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw); focus.x = damp(focus.x, p.pos.x + rx * sh, 26, dt); focus.z = damp(focus.z, p.pos.z + rz * sh, 26, dt); focus.y = Y.x + 1.52;
-      const free = (q, yw = c.yaw, ax = 0, az = 0) => { const h = Math.cos(q), x = focus.x + ax, z = focus.z + az, X = x + Math.sin(yw) * h * D, Z = z + Math.cos(yw) * h * D, y2 = focus.y + Math.sin(q) * D; return (G.space ? G.space.ray(x, focus.y, z, X, y2, Z, 0.16) : 1) * D - 0.12; };
+      const free = (q, yw = c.yaw, ax = 0, az = 0) => { const h = Math.cos(q), x = focus.x + ax, z = focus.z + az, X = x + Math.sin(yw) * h * D, Z = z + Math.cos(yw) * h * D, y2 = focus.y + Math.sin(q) * D; return sight(x, focus.y, z, X, y2, Z) * D - 0.12; };
       let pi = c.pitch + (c.lift3 || 0), k = free(pi), T = k; const own = c.lookT > 0.6;
       // look ahead: what will be in the way when you are through the door? start closing in now, not when it happens
       if (sp > 0.8) for (const s of [0.14, 0.3, 0.48]) { const ax = p.vel.x * s, az = p.vel.z * s; if (G.space && G.space.ray(focus.x, focus.y, focus.z, focus.x + ax, focus.y, focus.z + az, 0.05) < 1) break; T = Math.min(T, free(pi, c.yaw, ax, az) + s * 1.5); }
