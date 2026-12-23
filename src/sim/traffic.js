@@ -53,7 +53,7 @@ export class Traffic {
   }
   manCurve(v) { const m = v.man, f = m.rev ? Math.PI : 0; return m.c = new Curve(bezier(m.a, m.ya + f, m.b, m.yb + f, 12, .5)); }
   manStep(v, dt) {
-    const m = v.man, c = m.c?.at ? m.c : this.manCurve(v), blocked = this.obstacle(v, m.rev ? -1 : 1) < 1.2; v.v = blocked ? 0 : Math.min(c.len > 16 ? 5 : 2.8, v.v + dt * 2, .5 + (c.len - m.t) * 1.2); m.t += v.v * dt; v.flags &= ~VF.BRAKE; if (!m.out && m.t > c.len * .55) m.lane = -1;
+    const m = v.man, c = m.c?.at ? m.c : this.manCurve(v), blocked = this.obstacle(v, m.rev ? -1 : 1) < 1.2; if (blocked) { v.stuck += dt; const o = this.obsHit; if (v.stuck > 6 && o.id >= 0 && this.v[o.id].mode === 'free') this.v[o.id].inWay = this.sim.S.t; } else v.stuck = 0; v.v = blocked ? 0 : Math.min(c.len > 16 ? 5 : 2.8, v.v + dt * 2, .5 + (c.len - m.t) * 1.2); m.t += v.v * dt; v.flags &= ~VF.BRAKE; if (!m.out && m.t > c.len * .55) m.lane = -1;
     const p = c.at(Math.min(m.t, c.len), T), w = m.t / c.len, y0 = v.yaw; let y = p.yaw + (m.rev ? Math.PI : 0); if (w > .75) y += wrapA(m.yb - y) * (w - .75) * 4; if (w < .15) y += wrapA(m.ya - y) * (1 - w / .15); v.x = p.x; v.y = p.y; v.z = p.z; const d = wrapA(y - y0); v.yaw = wrapA(y0 + Math.max(-1.2 * dt * 2, Math.min(1.2 * dt * 2, d))); v.steer = Math.max(-.6, Math.min(.6, d * 6)) * (m.rev ? -1 : 1); v.pitch = m.pa + (m.pb - m.pa) * Math.min(1, w);
     if (m.t >= c.len - .02) { v.yaw = m.yb; if (m.out) { v.mode = 'lane'; v.lane = m.lane; v.s = m.s; v.lat = 0; const wb = WB[v.kind]; v.rx = v.x + Math.sin(v.yaw) * wb / 2; v.rz = v.z + Math.cos(v.yaw) * wb / 2; v.ri = v.route ? v.route.indexOf(m.lane) : 0; } else { const b = v.goal.bay; v.goal = null; this.putBay(v, b); } v.man = null; }
   }

@@ -4,6 +4,7 @@ import { FN, WAIT, say, claim, release, pickFree, queueAt, firstIn, serve, place
 import { PROD, PRODUCTS } from './const.js';
 import { kid } from './roster.js';
 import { WORK } from './work.js';
+import { lead, minutesLeft, setOff, arrived, onDuty, shoppingList, low } from './plan.js';
 export const add = (o, item, n) => { const v = (o[item] || 0) + n; if (v) o[item] = v; else delete o[item]; return v; };
 export const sum = o => { let n = 0; for (const k in o) n += o[k]; return n; };
 const hour = sim => sim.min / 60;
@@ -22,7 +23,7 @@ export function travel(sim, p, node, o = {}) {
   if (best === 'walk' && d > 260 && p.money > 120 && !kid(p) && R.chance(o.rush ? .5 : .1)) best = 'cab';
   if (best === 'car') { q.push(['say', 'Walking to the car'], ['node', c.bays[S.veh[p.car].bay].node], ['fn', 'getIn', p.car], ['fn', 'driveBay', p.car, how, node], ['wait', 'arrived', p.car], ['fn', 'getOut']); }
   else if (best === 'bus') q.push(['say', 'Taking the bus'], ['fn', 'toStop', how.a], ['wait', 'busStop', how.a, how.b], ['wait', 'busRide', how.b]); else if (best === 'train') q.push(['say', 'Taking the train'], ['fn', 'toPlatform', how.a, how.b], ['wait', 'platform', how.a, how.b], ['wait', 'trainRide', how.b]);
-  else if (best === 'cab') { const N = c.nodes[p.node], l = c.nearLane(N[0], N[2], N[1], 24), at = c.lanes[l.lane].c.at(l.s); q.push(['say', 'Hailing a cab'], ['node', c.nearest(at.x + Math.cos(at.yaw) * 4.5, at.z - Math.sin(at.yaw) * 4.5, at.y, 0)], ['wait', 'cab', node], ['wait', 'cabRide', node]); } sim.S.stat['trip_' + best] = (sim.S.stat['trip_' + best] || 0) + 1; return best;
+  else if (best === 'cab') { const N = c.nodes[p.node], l = c.nearLane(N[0], N[2], N[1], 24), at = c.lanes[l.lane].c.at(l.s); q.push(['say', 'Ringing for a cab'], ['fn', 'callCab', at.x, at.y, at.z, node], ['node', c.nearest(at.x + Math.cos(at.yaw) * 4.5, at.z - Math.sin(at.yaw) * 4.5, at.y, 0)], ['wait', 'cab', node], ['wait', 'cabRide', node]); } sim.S.stat['trip_' + best] = (sim.S.stat['trip_' + best] || 0) + 1; return best;
 }
 FN.leaveHome = (sim, p) => { p.vis = 1; p.asleep = 0; p.anim = A.idle; const n = homeNode(sim, p); if (n >= 0 && !(p.home >= 0 && sim.city.of(p.home, 'bed').length && sim.city.b[p.home].kind === 'house')) { const N = sim.city.nodes[n]; placeAt(sim, p, N[0], N[1], N[2], null, n, sim.city.place[n]); } };
 FN.getIn = (sim, p, v) => { const V = sim.S.veh[v]; if (V.driver >= 0 && V.driver !== p.id) { p.q.length = 0; return; } V.driver = p.id; p.veh = v; p.seatNo = 0; release(sim, p); p.anim = A.drive; p.speed = 0; V.wait = 1; sim.emit({ type: 'carDoor', veh: v, x: p.x, y: p.y, z: p.z }); };
@@ -39,28 +40,30 @@ export function goSpot(sim, p, s) { travel(sim, p, s.node); p.q.push(['go', s.i]
 export function pay(sim, a, b, x) { x = Math.round(x * 100) / 100; a.money = Math.round((a.money - x) * 100) / 100; b.money = Math.round((b.money + x) * 100) / 100; return x; }
 
 // ---- the day ------------------------------------------------------------------------------------------------------------
-export function shiftNow(sim, p, lead = 0) { if (!p.shift || sim.S.t < (p.offUntil || 0)) return 0; const t = hour(sim), [a, b] = p.shift, wd = (sim.S.day - 1) % 7; const on = d => p.job === 'pupil' || p.job === 'desk' || p.job === 'commuter' || p.job === 'teacher' ? d < 5 : p.dayOff !== d || (p.dayOff === wd && sim.S.day === 1 && false); if (t >= a - lead / 60 && t < b && on(wd)) return 1; if (b > 24 && t + 24 < b && on((wd + 6) % 7)) return 1; return 0; }
+export function shiftNow(sim, p, early = 0) { if (!p.shift || sim.S.t < (p.offUntil || 0)) return 0; const t = hour(sim), [a, b] = p.shift, wd = (sim.S.day - 1) % 7; const on = d => onDuty(p, d); if (t >= a - early / 60 && t < b && on(wd)) return 1; if (b > 24 && t + 24 < b && on((wd + 6) % 7)) return 1; return 0; }
 const bedtime = (sim, p) => { const t = hour(sim); return t >= p.bed || t < Math.min(p.wake, 10) && t + 24 >= p.bed || t < p.wake && t < 11; };
 const CLOSED = 1e9;
 
 export function brain(sim, p) {
   const S = sim.S, m = sim.min, R = sim.R, q = p.q, n = p.needs; if (p.guest) { return story(sim, p); }
   if (p.home < 0) return outsider(sim, p); if (p.job === 'traindriver') return;
-  const workNode = p.work >= 0 ? sim.doorNode(p.work) : homeNode(sim, p), lead = p.on ? 200 : p.job === 'commuter' ? 120 + estimate(sim, p, sim.transit.stations[0]?.gate ?? workNode) * .7 : estimate(sim, p, workNode) + 4;
-  p.free = 0; if (shiftNow(sim, p, lead)) {
-    if (p.at === 'home' && !p.packed) { const h = S.homes[p.hh]; p.packed = 1; if (n.food < .6 && foodIn(h.pantry) > .1) { say(p, 'Having a quick breakfast', 'Work starts soon'); hdo(sim, p, 'table', A.sitEat, 7); q.push(['fn', 'eatHome'], ['fn', 'packLunch']); return; } FN.packLunch(sim, p); }
-    if (p.on && n.food < .35 && foodIn(p.bag) > 0 && p.job !== 'traindriver') { say(p, 'Lunch break', 'Brought something from home'); const s = p.vis && p.work >= 0 ? pickFree(sim, p.work, 'break', p) || pickFree(sim, p.work, 'green', p) : null; if (s) q.push(['go', s.i]); q.push(['do', A.sitEat, 7, 0], ['fn', 'lunch']); return; }
-    if (p.at !== 'work') { p.at = 'way'; p.job === 'pupil' ? say(p, 'On the way to school', `Lessons start at ${clock(p.shift[0])}`) : say(p, 'On the way to work', `The shift as ${p.jobName} starts at ${clock(p.shift[0])}`); p.rush = m / 60 + 24 * (m / 60 < p.shift[0] - 12) > p.shift[0] - lead / 120 ? 1 : 0; }
+  const early = !p.shift ? 0 : p.on ? 200 : p.comm ? 400 : sim.min / 60 > p.shift[0] - 7 && sim.min / 60 < p.shift[0] ? lead(sim, p) : 0;
+  p.free = 0; if (shiftNow(sim, p, early)) {
+    if (p.at === 'home' && !p.packed) { const h = S.homes[p.hh]; p.packed = 1; if (n.food < .75 && foodIn(h.pantry) > .1) { say(p, 'Having a quick breakfast', 'Work starts soon'); hdo(sim, p, 'table', A.sitEat, 7); q.push(['fn', 'eatHome'], ['fn', 'packLunch']); return; } FN.packLunch(sim, p); }
+    if (p.on && n.food < .42 && foodIn(p.bag) > 0 && p.job !== 'traindriver') { say(p, 'Lunch break', 'Brought something from home'); const s = p.vis && p.work >= 0 ? pickFree(sim, p.work, 'break', p) || pickFree(sim, p.work, 'green', p) : null; if (s) q.push(['go', s.i]); q.push(['do', A.sitEat, 7, 0], ['fn', 'lunch']); return; }
+    if (p.on && n.food < .4 && p.work === sim.kinds.theatre && (m < 1130 || m > 1180) && !(p.barT > S.t - 90)) { p.barT = S.t; const s = pickFree(sim, p.work, 'barq', p); if (s) { say(p, 'Fetching something from the bar', 'No dinner yet'); q.push(['go', s.i], ['fn', 'barBuy']); return; } }
+    if (p.at !== 'work') { setOff(sim, p); p.at = 'way'; p.job === 'pupil' ? say(p, 'On the way to school', `Lessons start at ${clock(p.shift[0])}`) : say(p, 'On the way to work', `The shift as ${p.jobName} starts at ${clock(p.shift[0])}`); p.rush = m / 60 + 24 * (m / 60 < p.shift[0] - 12) > p.shift[0] - early / 150 ? 1 : 0; }
     const f = WORK[p.job]; if (f) { f(sim, p); if (q.length) return; } if (p.at !== 'work' || p.vis) { goInside(sim, p, p.work >= 0 ? p.work : p.home); q.push(['fn', 'clockIn']); } else { say(p, p.job === 'pupil' ? 'In class' : p.job === 'teacher' ? 'Teaching' : 'At the desk', `${cap(p.jobName)} until ${clock(p.shift[1])}`); q.push(['do', A.type, 25]); } return;
   }
-  if (p.on) return clockOut(sim, p); if (p.far) return sim.transit.back(p); p.rush = 0; if (p.at === 'work') p.at = 'way';
+  p.comm = null; if (p.on) return clockOut(sim, p); if (p.far) return sim.transit.back(p); p.rush = 0; if (p.at === 'work') p.at = 'way';
   if (p.ticket === S.day && m > 1000 && m < 1230 && m > 1095 - estimate(sim, p, sim.doorNode(sim.kinds.theatre))) { p.going = 1; return sim.theatre.attend(p); }
   if (bedtime(sim, p)) { if (p.at !== 'home') return goHome(sim, p, 'Going home to bed', 'It is late'); return atHome(sim, p, 1); }
+  if (n.food < .4 && p.at !== 'home' && foodIn(p.bag) > 0) { say(p, 'Eating a sandwich on the way', 'Packed at home this morning'); q.push(['do', A.sitEat, 5, 0, 0], ['fn', 'lunch']); return; }
   p.free = 1; return leisure(sim, p);
 }
 export const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 export const clock = h => { h = (h + 24) % 24; const m = Math.floor((h % 1) * 60 / 5) * 5; return `${Math.floor(h)}:${String(m).padStart(2, '0')}`; };
-FN.clockIn = (sim, p) => { p.at = 'work'; if (!p.on) { if (p.shift) { const l = sim.min - p.shift[0] * 60; if (Math.abs(l) < 700 && p.job !== 'cabbie') { const t = sim.S.stat; t.clockins = (t.clockins || 0) + 1; if (l > 12) { t.late = (t.late || 0) + 1; sim.note(p, 'late', Math.round(l / 20) * 20); } } } p.on = 1; p.t0 = sim.S.t; p.rush = 0; } };
+FN.clockIn = (sim, p) => { p.at = 'work'; if (!p.on) { if (p.shift) { const l = sim.min - p.shift[0] * 60; if (Math.abs(l) < 700 && p.job !== 'cabbie') { const t = sim.S.stat; t.clockins = (t.clockins || 0) + 1; if (l > 12) { t.late = (t.late || 0) + 1; sim.note(p, 'late', Math.round(l / 20) * 20); } } } if (p.shift) arrived(sim, p, sim.min - p.shift[0] * 60 < 300 ? Math.max(0, sim.min - p.shift[0] * 60) : 0); p.on = 1; p.t0 = sim.S.t; p.rush = 0; } };
 export function clockOut(sim, p) { const h = Math.min(12, (sim.S.t - p.t0) / 60), b = p.work >= 0 ? sim.S.biz[p.work] : null, w = Math.round(h * p.wage); if (w > 0) { pay(sim, b || sim.S.world, p, w); p.earned += w; if (b) b.wages += w; } p.on = 0; p.at = 'way'; p.prop = 0; release(sim, p); say(p, 'Finished work', ''); p.q.push(['do', A.stretch, 1.5, 0]); }
 
 export function goHome(sim, p, doing = 'Walking home', why = '') { say(p, doing, why); release(sim, p); const h = sim.S.homes[p.hh], beds = sim.city.b[p.home].kind === 'house' && sim.city.of(p.home, 'bed').length; const n = beds ? (pickFree(sim, p.home, 'sofa', p) || sim.city.of(p.home, 'bed')[0]).node : homeNode(sim, p); travel(sim, p, n); p.q.push(['node', n]); if (!beds) p.q.push(['hide', p.home]); p.q.push(['fn', 'homeIn']); }
@@ -70,26 +73,29 @@ function hdo(sim, p, kind, anim, secs, prop) { const s = homeSpot(sim, p, kind);
 export function eatFrom(sim, o, want, S = sim.S) { let got = 0; const ks = Object.keys(o).filter(k => PROD[k].food).sort((a, b) => PROD[b].food - PROD[a].food); const v = ks.length > 3 ? sim.R.i(3) : 0; for (let i = 0; i < ks.length && got < want; i++) { const k = ks[(i + v) % ks.length]; while (o[k] > 0 && got < want) { add(o, k, -1); add(S.used, k, 1); got += PROD[k].food; } } return got; }
 function atHome(sim, p, night) {
   const S = sim.S, h = S.homes[p.hh], n = p.needs, m = sim.min, q = p.q; if (h.parcels.length) for (const id of h.parcels.splice(0)) sim.depot.unpack(id, h);
-  if (night) { if (n.food < .4 && foodIn(h.pantry) > .15) { say(p, 'Having a late supper', 'Hungry before bed'); hdo(sim, p, 'table', A.sitEat, 12); q.push(['fn', 'eatHome']); return; } say(p, 'Sleeping', `Up again at ${clock(p.wake)}`); const s = homeSpot(sim, p, 'bed'); if (s) { p.vis = 1; q.push(['go', s.i]); } q.push(['wait', 'sleep']); return; }
-  if (n.hygiene < .6) { say(p, 'In the shower', 'Freshening up'); hdo(sim, p, 'shower', A.wash, 9); q.push(['fn', 'washed']); return; }
-  if (n.food < .62 && foodIn(h.pantry) > .15) { say(p, 'Cooking', 'Cooking at home with what is in the pantry'); hdo(sim, p, 'stove', A.cook, 14, O.pan); q.push(['say', 'Eating at home']); hdo(sim, p, 'table', A.sitEat, 14); q.push(['fn', 'eatHome']); return; }
-  say(p, sim.R.pick(['Reading on the sofa', 'Listening to records', 'Tidying the flat', 'Watering the plants', 'On the phone with a friend']), 'A quiet hour at home'); hdo(sim, p, 'sofa', A.read, sim.R.r(18, 40), O.book); q.push(['fn', 'rested']);
+  if (n.food < .42 && foodIn(h.pantry) < .15 && (night || !sim.isOpen(sim.kinds.grocery)) && !(p.asked === S.day)) { p.asked = S.day; say(p, 'Asking next door for a bite', 'The cupboard is empty and the shop is shut'); q.push(['do', A.talk, 6], ['fn', 'borrow']); return; }
+  if (night) { if (n.food < .66 && foodIn(h.pantry) > .1) { say(p, 'Having a late supper', 'Hungry before bed'); hdo(sim, p, 'table', A.sitEat, 12); q.push(['fn', 'eatHome']); return; } say(p, 'Sleeping', `Up again at ${clock(p.wake)}`); const s = homeSpot(sim, p, 'bed'); if (s) { p.vis = 1; q.push(['go', s.i]); } q.push(['wait', 'sleep']); return; }
+  const spare = minutesLeft(sim, p); if (n.hygiene < .6 && spare > 12) { say(p, 'In the shower', 'Freshening up'); hdo(sim, p, 'shower', A.wash, 9); q.push(['fn', 'washed']); return; }
+  if (n.food < .62 && foodIn(h.pantry) > .15 && spare > 34) { say(p, 'Cooking', 'Cooking at home with what is in the pantry'); hdo(sim, p, 'stove', A.cook, 14, O.pan); q.push(['say', 'Eating at home']); hdo(sim, p, 'table', A.sitEat, 14); q.push(['fn', 'eatHome']); return; }
+  say(p, sim.R.pick(['Reading on the sofa', 'Listening to records', 'Tidying the flat', 'Watering the plants', 'On the phone with a friend']), 'A quiet hour at home'); hdo(sim, p, 'sofa', A.read, Math.min(sim.R.r(18, 40), Math.max(2, spare - 1)), O.book); q.push(['fn', 'rested']);
 }
-FN.eatHome = (sim, p) => { const got = eatFrom(sim, sim.S.homes[p.hh].pantry, (.95 - p.needs.food) / 1.5); p.needs.food = Math.min(1, p.needs.food + got * 1.5); };
-FN.packLunch = (sim, p) => { const y = sim.S.homes[p.hh].pantry, l = Object.keys(y).filter(k => PROD[k].food >= .2); if (l.length && sum(y) > 2) { const k = sim.R.pick(l); add(y, k, -1); add(p.bag, k, 1); } };
-FN.lunch = (sim, p) => { p.needs.food = Math.min(1, p.needs.food + eatFrom(sim, p.bag, .4) * 1.8); };
+FN.eatHome = (sim, p) => { const got = eatFrom(sim, sim.S.homes[p.hh].pantry, (.97 - p.needs.food) / 2.4); p.needs.food = Math.min(1, p.needs.food + got * 2.4); };
+FN.packLunch = (sim, p) => { const y = sim.S.homes[p.hh].pantry, l = Object.keys(y).filter(k => PROD[k].food >= .2); for (let i = 0; i < 2 && l.length && sum(y) > 1; i++) { const k = sim.R.pick(l); if (!(y[k] > 0)) continue; add(y, k, -1); add(p.bag, k, 1); } };
+FN.lunch = (sim, p) => { p.needs.food = Math.min(1, p.needs.food + eatFrom(sim, p.bag, .3) * 2.2); };
 FN.washed = (sim, p) => { p.needs.hygiene = 1; }; FN.rested = (sim, p) => { p.needs.energy = Math.min(1, p.needs.energy + .08); p.needs.fun = Math.min(1, p.needs.fun + .05); p.idle = (p.idle || 0) + 1; };
-WAIT.sleep = (sim, p, a, st, dt) => { p.anim = A.sleep; p.seat = .55; p.asleep = 1; p.needs.energy = Math.min(1, p.needs.energy + dt * .0024); if (bedtime(sim, p) && !shiftNow(sim, p, 100)) return false; p.asleep = 0; p.seat = 0; p.packed = 0; return true; };
+WAIT.sleep = (sim, p, a, st, dt) => { p.anim = A.sleep; p.seat = .55; p.asleep = 1; p.needs.energy = Math.min(1, p.needs.energy + dt * .0024); if (st.lead == null) st.lead = p.shift ? lead(sim, p) + 26 : 0; if (bedtime(sim, p) && !shiftNow(sim, p, st.lead)) return false; p.asleep = 0; p.seat = 0; p.packed = 0; return true; };
 
 // ---- free time ------------------------------------------------------------------------------------------------------------
 const openFor = (sim, b, mins) => b >= 0 && sim.isOpen(b) && sim.min + mins < sim.S.biz[b].hours[1] * 60;
+const inShop = sim => { const S = sim.S; if (S.inShopT === (S.t | 0)) return S.inShopN; let n = 0; for (const p of S.people) if (p.list && !p.order) n++; S.inShopT = S.t | 0; return S.inShopN = n; };
 const crowd = sim => { let n = 0; for (const p of sim.S.people) if (p.q.length && p.q[p.q.length - 1][1] === 'sitDown') n++; return n; };
 function leisure(sim, p) {
   const S = sim.S, R = sim.R, n = p.needs, h = S.homes[p.hh], C = sim.city, m = sim.min, grown = p.age > 14, q = p.q; const K = sim.kinds, idle = p.at === 'home' ? 1 : 0, opts = []; const opt = (s, f) => { if (s > 0) opts.push([s * (.75 + R.f() * .5), f]); };
   const soon = p.shift && shiftNow(sim, p, 250), left = soon ? .03 : p.ticket === S.day && m > 860 ? .2 : 1; // no long outings shortly before work
   const larder = foodIn(h.pantry), folk = h.who.length;
-  if (n.food < .6) { if (larder > .2) opt((.7 - n.food) * 3.2, () => p.at === 'home' ? atHome(sim, p) : goHome(sim, p, 'Going home to eat', 'Hungry, and there is food at home')); if (openFor(sim, K.cafe, estimate(sim, p, sim.doorNode(K.cafe)) + 20) && p.money > 25 && !(p.skip > S.t) && crowd(sim) < 12) opt((.75 - n.food) * (larder > .2 ? 2 : 4) * left, () => sim.shops.cafeVisit(p, 'Hungry')); }
-  if (grown && !(h.shop && S.t - h.shop < 420) && larder < folk * .8 && !soon && p.money > 20 && openFor(sim, K.grocery, estimate(sim, p, sim.doorNode(K.grocery)) + 30)) opt((1.4 - larder / folk) * 2.6 * left, () => sim.shops.groceryVisit(p));
+  if (n.food < .6) { if (larder > .2) opt((.7 - n.food) * (n.food < .3 ? 9 : 3.2), () => p.at === 'home' ? atHome(sim, p) : goHome(sim, p, 'Going home to eat', 'Hungry, and there is food at home')); if (openFor(sim, K.cafe, estimate(sim, p, sim.doorNode(K.cafe)) + 20) && p.money > 25 && !(p.skip > S.t) && crowd(sim) < 12) opt((.75 - n.food) * (larder > .2 ? 2 : 4) * (n.food < .3 ? 2.5 : 1) * left, () => sim.shops.cafeVisit(p, 'Hungry')); }
+  if (p.age > 12 && !(h.call && S.t - h.call < 420) && !(h.shop && S.t - h.shop < 420) && larder < folk * .95 && !soon && (larder < folk * .3 || inShop(sim) < 13) && p.money > 20 && openFor(sim, K.grocery, estimate(sim, p, sim.doorNode(K.grocery)) + 30)) opt((1.6 - larder / folk) * 2.8 * (soon ? 0 : 1), () => sim.shops.groceryVisit(p));
+  if (n.food < .48 && opts.length) { opts.sort((a, b) => b[0] - a[0]); return opts[0][1](); } // first things first
   if (p.at === 'home') { if (n.hygiene < .5 || n.food < .5 && larder > .2) opt(1.6, () => atHome(sim, p)); opt(.35 + (1 - n.energy) * .9 - (p.idle || 0) * .12, () => atHome(sim, p)); } else opt(.3 + (1 - n.energy) * 1.6 + (m > 1230 ? .8 : 0), () => goHome(sim, p));
   if (m > 420 && m < 1230 && !soon) {
     if (p.age > 15 && n.fitness < .55 && p.money > 40 && openFor(sim, K.gym, 60)) opt((.75 - n.fitness) * 1.3 * left, () => sim.shops.gymVisit(p));

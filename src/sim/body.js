@@ -6,19 +6,19 @@ export const FN = {};      // named logic, called from ['fn',name,...args]
 export const WAIT = {};    // named conditions, polled from ['wait',name,...args]
 export const say = (p, doing, why) => { p.doing = doing; if (why !== undefined) p.why = why; };
 
-export function placeAt(sim, p, x, y, z, yaw, node, place) { p.x = x; p.y = y; p.z = z; if (yaw != null) p.yaw = yaw; if (node != null) p.node = node; p.nx = -1; if (place != null) p.place = place; }
+export function placeAt(sim, p, x, y, z, yaw, node, place) { p.x = x; p.y = y; p.z = z; if (yaw != null) p.yaw = yaw; if (node != null) p.node = node; p.nx = -1; p.xing = -1; if (place != null) p.place = place; }
 export function release(sim, p) { if (p.hold >= 0) { if (sim.S.spotBy[p.hold] === p.id) sim.S.spotBy[p.hold] = -1; p.hold = -1; } p.seat = 0; }
 export function claim(sim, p, i) { release(sim, p); sim.S.spotBy[i] = p.id; p.hold = i; }
 export const free = (sim, s) => sim.S.spotBy[s.i] === -1;
 export function pickFree(sim, b, kind, p, near) { const l = sim.city.of(b, kind); if (!l.length) return null; let best = null, bd = 1e9; const o = sim.R.i(l.length); for (let k = 0; k < l.length; k++) { const s = l[(k + o) % l.length]; if (sim.S.spotBy[s.i] !== -1 && sim.S.spotBy[s.i] !== p?.id) continue; if (!near) return s; const d = Math.hypot(s.x - p.x, s.z - p.z) + Math.abs(s.y - p.y) * 2; if (d < bd) { bd = d; best = s; } } return best; }
 export const HOOK = { drop: null };
-export function interrupt(sim, p) { if (p.lift >= 0 || p.veh >= 0 || p.crate || p.hands) return false; leaveQueue(sim, p); HOOK.drop?.(sim, p); p.q.length = 0; p.st = null; p.prop = 0; p.anim = A.idle; p.speed = 0; return true; }
+export function interrupt(sim, p) { if (p.lift >= 0 || p.veh >= 0 || p.crate || p.hands || p.order) return false; leaveQueue(sim, p); HOOK.drop?.(sim, p); p.q.length = 0; p.st = null; p.prop = 0; p.anim = A.idle; p.speed = 0; return true; }
 
 function moveTo(sim, p, x, y, z, v, dt) {
   const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz), ds = v * dt; const w = d > .02 ? yawOf(dx, dz) : p.yaw; p.yaw = wrapA(p.yaw + Math.max(-9 * dt, Math.min(9 * dt, wrapA(w - p.yaw))));
   if (d <= ds) { p.x = x; p.y = y; p.z = z; return true; } p.x += dx / d * ds; p.z += dz / d * ds; p.y += (y - p.y) * ds / d; return false;
 }
-export const pace = p => p.pace * (p.rush ? 1.25 : 1);
+export const pace = p => p.pace * (p.scoot ? 1.7 : p.rush ? 1.25 : 1);
 /** walk to a node, then to an exact point */
 export function walk(sim, p, dest, x, y, z, dt) {
   const c = sim.city, st = p.st; if (st.leg === undefined) { st.leg = p.nx >= 0 ? 1 : p.node === dest ? 2 : 0; if (st.leg === 2 && Math.hypot(p.x - x, p.z - z) > 14) st.leg = 0; st.w = 0; }
@@ -34,7 +34,7 @@ export function walk(sim, p, dest, x, y, z, dt) {
     }
     if (p.ek === EK.stairs) { v *= .8; p.speed = v; if (p.prop < 1 || p.prop > 2) p.anim = A.stairs; }
     if (p.ek === EK.cross) v *= 1.15;
-    if (p.er >= 0) sim.doorPing(p.er); v = sim.avoid(p, v, dt); const b = c.nodes[p.nx]; if (moveTo(sim, p, p.tx, b[1], p.tz, v, dt)) { p.node = p.nx; p.nx = -1; p.xing = -1; p.place = c.place[p.node]; } return false;
+    if (p.er >= 0) sim.doorPing(p.er); v = sim.avoid(p, v, dt); const b = c.nodes[p.nx]; if (moveTo(sim, p, p.tx, b[1], p.tz, v, dt)) { p.node = p.nx; p.nx = -1; if (p.xing >= 0) p.scoot = 0; p.xing = -1; p.place = c.place[p.node]; } return false;
   }
   if (st.leg === 5) return ridelift(sim, p, dt), false;
   return moveTo(sim, p, x, y, z, v, dt);
@@ -87,7 +87,7 @@ export function stepBody(sim, p, dt) {
   for (let k = 0; k < 6; k++) {
     const op = p.q[0]; if (!op) return false; if (op[0] === 'fn') { p.q.shift(); p.st = null; const f = FN[op[1]]; if (!f) throw new Error('no fn ' + op[1]); f(sim, p, ...op.slice(2)); continue; }
     if (op[0] === 'say') { p.q.shift(); p.st = null; say(p, op[1], op[2]); continue; }
-    const f = OPS[op[0]]; if (!f) throw new Error('no op ' + op[0]); if (!f(sim, p, op, dt)) return true; if (p.q[0] === op) p.q.shift(); p.st = null; if (op[0] !== 'hide' && op[0] !== 'show') return true;
+    const f = OPS[op[0]]; if (!f) throw new Error('no op ' + op[0]); if (!f(sim, p, op, dt)) return true; if (p.q[0] === op) p.q.shift(); p.st = null; p.scoot = 0; if (op[0] !== 'hide' && op[0] !== 'show') return true;
   }
   return true;
 }

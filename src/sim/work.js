@@ -3,6 +3,7 @@ import { ANIM as A, PROP as O } from '../people/anims.js';
 import { FN, WAIT, say, pickFree, firstIn, serve } from './body.js';
 import { travel, add, sum, clock, pay } from './life.js';
 import { PROD } from './const.js';
+import { payer, shoppingList, low } from './plan.js';
 const until = p => `${p.jobName[0].toUpperCase() + p.jobName.slice(1)} until ${clock(p.shift[1])}`;
 /** go to a workplace spot, clocking in on arrival */
 export function wgo(sim, p, s, doing, why) { const w = why ?? until(p), first = p.at !== 'work'; if (first) { travel(sim, p, s.node); say(p, 'On the way to work', `The shift as ${p.jobName} starts at ${clock(p.shift[0])}`); } else say(p, doing, w); p.q.push(['go', s.i]); if (first) p.q.push(['fn', 'clockIn'], ['say', doing, w]); return p.q; }
@@ -15,10 +16,15 @@ export const WORK = {
   },
   grocer(sim, p) { const b = p.work, n = tillers(sim, b); if (n < 1 || queued(sim, b) > n * 3) return WORK.cashier(sim, p); if (sim.R.chance(.8)) return WORK.packer(sim, p); const s = pickFree(sim, b, sim.R.chance(.4) ? 'office' : 'shelf', p); if (!s) return; wgo(sim, p, s, s.kind === 'office' ? 'Checking the order book' : 'Straightening the shelves').push(['do', s.kind === 'office' ? A.type : A.pick, 12]); },
   packer(sim, p) {
-    const S = sim.S, b = p.work, B = S.biz[b]; if (queued(sim, b) > 3 && p.job !== 'cashier' && sim.city.of(b, 'till').some(t => S.spotBy[t.i] === -1 || S.spotBy[t.i] === p.id)) return WORK.cashier(sim, p); let low = null, lv = .8;
-    for (const id of B.shelves) { const s = S.stock[id]; if (S.spotBy[s.spot] !== -1 && S.spotBy[s.spot] !== p.id) continue; for (const it of s.kinds) { const f = (s.items[it] || 0) / (s.cap / s.kinds.length); if (f < lv && (B.back[it] || 0) > 0 && !S.people.some(o => o.work === b && o.fill === it)) { lv = f; low = [s, it]; } } }
-    if (low) { const [s, it] = low, r = rackFor(sim, b, it), nm = PROD[it].name.toLowerCase(); p.fill = it; wgo(sim, p, r, `Fetching ${nm} from the stockroom`, 'The shelf is running low').push(['do', A.pick, 1.6], ['fn', 'crateOut', it, Math.min(24, Math.ceil(s.cap / s.kinds.length) - (s.items[it] || 0))], ['say', `Filling up ${nm}`], ['go', s.spot], ['do', A.stack, 3.5, O.box], ['fn', 'crateIn', s.id]); return; }
+    const S = sim.S, b = p.work, B = S.biz[b]; if (queued(sim, b) > 3 && p.job !== 'cashier' && sim.city.of(b, 'till').some(t => S.spotBy[t.i] === -1 || S.spotBy[t.i] === p.id)) return WORK.cashier(sim, p); let low = null, lv = .86; const F = B.sold, avg = F ? Object.values(F).reduce((a, x) => a + x, 0) / Math.max(1, Object.keys(F).length) : 1;
+    for (const id of B.shelves) { const s = S.stock[id]; if (S.spotBy[s.spot] !== -1 && S.spotBy[s.spot] !== p.id) continue; for (const it of s.kinds) { const g = (s.items[it] || 0) / (s.cap / s.kinds.length), f = g > .86 ? 1 : g / (F ? Math.max(.5, Math.min(2, (F[it] || 0) / (avg || 1))) : 1); if (f < lv && (B.back[it] || 0) > 0 && !S.people.some(o => o.work === b && o.fill === it)) { lv = f; low = [s, it]; } } }
+    if (low) { const [s, it] = low, r = rackFor(sim, b, it), nm = PROD[it].name.toLowerCase(); p.fill = it; wgo(sim, p, r, `Fetching ${nm} from the stockroom`, 'The shelf is running low').push(['do', A.pick, 1.6], ['fn', 'crateOut', it, Math.min(40, Math.ceil(s.cap / s.kinds.length) - (s.items[it] || 0))], ['say', `Filling up ${nm}`], ['go', s.spot], ['do', A.stack, 3.5, O.box], ['fn', 'crateIn', s.id]); return; }
     const pal = B.pallets.find(id => sum(S.stock[id].items) > 0 && S.spotBy[S.stock[id].spot] === -1); if (pal && !p.again) return WORK.stockman(sim, p); const s = some(sim, p, b, ['shelf', 'basket', 'stock', 'rack']); if (s) wgo(sim, p, s, 'Sweeping the floor').push(['do', A.sweep, 11, O.broom], ['do', A.idle, 1, 0]);
+  },
+  /** packs what somebody has phoned in - from the same shelves - and carries it to their door */
+  runner(sim, p) {
+    const S = sim.S, b = p.work; if (p.at !== 'work') { wgo(sim, p, some(sim, p, b, ['basket', 'office', 'stock']), 'Getting ready for the errands'); return; } const c = (S.calls || []).shift(); if (!c) return WORK.packer(sim, p); const h = S.homes[c.hh], r = payer(sim, h); if (low(sim, h) > .8 || S.t - (h.shop || -999) < 300) { h.call = 0; return WORK.runner(sim, p); } p.order = c; p.list = shoppingList(sim, h, r.seed, Math.min(120, r.money * .8)); p.sub = 0; p.basket = {}; if (!p.list.length) { h.call = 0; p.order = null; return WORK.packer(sim, p); }
+    const s = sim.city.of(b, 'basket')[0]; say(p, `Packing an order for ${r.name}`, 'They rang up because they cannot come themselves'); p.q.push(['node', s.node, s.x + .4, s.z], ['do', A.pick, .8, O.basket], ['fn', 'nextItem', b]);
   },
   stockman(sim, p) {
     const S = sim.S, b = p.work, B = S.biz[b], T = S.trucks.find(t => t.at === b && t.cargo.length);
@@ -55,7 +61,9 @@ const release_ = (sim, p) => { if (p.hold >= 0) { sim.S.spotBy[p.hold] = -1; p.h
 const near = (sim, p, l) => { let b = null, bd = 1e9; for (const s of l) { const d = Math.hypot(s.x - p.x, s.z - p.z) + sim.R.r(0, 70); if (d < bd) { bd = d; b = s; } } return b; };
 export const tillers = (sim, b) => sim.city.of(b, 'till').filter(t => { const i = sim.S.spotBy[t.i]; return i >= 0 && sim.S.people[i].on; }).length;
 const queued = (sim, b) => { let n = 0; for (const s of sim.city.of(b, 'tillq')) n += (sim.S.queues[s.i] || []).length; return n; };
-export function rackFor(sim, b, it) { const l = sim.city.of(b, 'stock'); return l.length ? l[PROD[it].i % l.length] : sim.city.of(b, 'till')[0]; }
+export function rackFor(sim, b, it) { const l = sim.city.of(b, 'stock'); return l.length ? l[PROD[it].i % l.length] : sim.city.of(b, 'bar')[0] || sim.city.of(b, 'till')[0]; }
+FN.packed = (sim, p, b) => { const S = sim.S, c = p.order, h = S.homes[c.hh], r = payer(sim, h); let due = 0; for (const k in p.basket) due += PROD[k].price * p.basket[k]; release_(sim, p); if (!due || r.money < due) { for (const k in p.basket) add(S.biz[b].back, k, p.basket[k]); p.basket = {}; p.prop = 0; h.call = 0; p.order = null; return; } pay(sim, r, S.biz[b], due); S.biz[b].sales++; S.stat.sales++; p.load = p.basket; p.basket = {}; p.prop = O.bigbox; const n = sim.doorNode(h.b); say(p, `Bringing groceries to ${r.name}`, sim.city.b[h.b].address || sim.city.b[h.b].name); const at = p.at; travel(sim, p, n); p.at = at; p.q.push(['node', n], ['do', A.knock, 1.4], ['fn', 'ring', h.b, h.id], ['wait', 'answered', h.b], ['fn', 'foodIn']); };
+FN.foodIn = (sim, p) => { const S = sim.S, h = S.homes[p.order.hh]; for (const k in p.load) add(h.pantry, k, p.load[k]); p.load = null; p.order = null; p.prop = 0; h.call = 0; S.stat.errands = (S.stat.errands || 0) + 1; const s = some(sim, p, p.work, ['basket', 'stock']); say(p, 'Back to the shop', 'Another door, another customer'); const at = p.at; travel(sim, p, s.node); p.at = at; };
 FN.crateOut = (sim, p, it, n) => { const B = sim.S.biz[p.work]; n = Math.min(n, B.back[it] || 0); if (n <= 0) { p.q.length = 0; p.fill = null; return; } add(B.back, it, -n); p.crate = { item: it, n }; p.prop = O.box; };
 FN.crateIn = (sim, p, id) => { p.fill = null; if (!p.crate) return; add(sim.S.stock[id].items, p.crate.item, p.crate.n); p.crate = null; p.prop = 0; };
 FN.fromTruck = (sim, p, v) => { const T = sim.S.trucks.find(t => t.v === v), c = T.at >= 0 && T.cargo.length ? T.cargo.pop() : null; if (!c) { p.q.length = 0; return; } p.crate = c; p.prop = O.box; };
