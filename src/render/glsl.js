@@ -101,7 +101,7 @@ export function patchMaterial(mat, { cut = false } = {}) {
     if (!s.vertexShader.includes('transformedNormal =') && !/defaultnormal_vertex/.test(s.vertexShader)) s.vertexShader = s.vertexShader.replace(/dlNW = normalize\(.*\);/, 'dlNW = vec3(0.0,1.0,0.0);');
     s.fragmentShader = sunHook(s.fragmentShader).replace('#include <common>', `#include <common>\nvarying vec3 dlW; varying vec3 dlNW; uniform sampler2D uNoise;\n${UTIL}${SKY}${FOG}${FAR}${LAMP}${cut ? CUT : ''}`)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-      { vec4 tw = dlTown(dlW, dlNW); float inn = dlInside(tw, dlW, dlNW); reflectedLight.indirectDiffuse *= 1.0-0.7*inn; reflectedLight.indirectDiffuse += diffuseColor.rgb*(inn > 0.5 ? uIn*uInK*(0.62+0.38*dlNW.y) : dlLampLight(tw, dlW, dlNW)); }`)
+      { vec4 tw = dlTown(dlW, dlNW); float inn = dlInside(tw, dlW, dlNW); reflectedLight.indirectDiffuse *= 1.0-0.7*inn; reflectedLight.indirectDiffuse += diffuseColor.rgb*(inn > 0.5 ? uIn*uInK*(0.80+0.24*dlNW.y+0.10*dlNW.x) : dlLampLight(tw, dlW, dlNW)); }`)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb = dlFog(gl_FragColor.rgb, dlW);');
     if (cut) s.fragmentShader = s.fragmentShader.replace('void main() {', 'void main() {\nif(dlCut(dlW, 0.0)) discard;');
   };

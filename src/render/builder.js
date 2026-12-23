@@ -48,7 +48,7 @@ export class Builder {
     const i = this.vert(...a, nx, ny, nz, 0, 0); this.vert(...b, nx, ny, nz, 1, 0); this.vert(...c, nx, ny, nz, 0.5, 1); this.i.push(i, i + 1, i + 2); return this;
   }
   /** horizontal ground rectangle with world-space uv */
-  ground(x0, z0, x1, z1, y, aos) { return this.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [x0, z1, x1, z0], aos); }
+  ground(x0, z0, x1, z1, y, aos) { if (x0 > x1) [x0, x1] = [x1, x0]; if (z0 > z1) [z0, z1] = [z1, z0]; return this.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], [x0, z1, x1, z0], aos); }
   /** box centred in x/z standing on y0. faces: string subset of "xXzZyY" (lower = negative side), default all but bottom */
   box(x, y0, z, w, h, d, faces = 'xXzZY', aoB) {
     const X0 = x - w / 2, X1 = x + w / 2, Z0 = z - d / 2, Z1 = z + d / 2, y1 = y0 + h, k = aoB === undefined ? undefined : [aoB, aoB, this.ao, this.ao];

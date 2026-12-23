@@ -72,13 +72,13 @@ const FRAG = /* glsl */`
   else if(m==30){ float b = smoothstep(0.35,0.5,texture2D(uNoise, uv*0.35).r); col = base*(0.6+0.6*b)*(0.8+0.4*nS.b); bump=(nS.gb-0.5)*1.6; } // rock
   else if(m==31){ vec2 b = vec2(uv.x/1.1, uv.y/0.42); float row = floor(b.y); b.x += 0.5*mod(row,2.0)+0.2*dlHash(row); col = base*(0.78+0.36*dlHash2(vec2(floor(b.x),row)))*(0.8+0.36*nS.g)*(0.85+0.25*nL.r); col *= 1.0-0.5*max(dlLine(b.x*1.1,1.1,0.02), dlLine(uv.y,0.42,0.02)); float ms = smoothstep(0.55,0.75,texture2D(uNoise, uv*0.12+0.4).g); col = mix(col, col*vec3(0.75,1.0,0.55), ms*0.5); } // ashlar with moss
   else { col = base*(0.92+0.13*nS.g); }
-  if(!gl_FrontFacing && m!=12 && m!=4 && m!=27){ col = vec3(0.0); em = vec3(0.60,0.50,0.38)*mix(0.9,0.35,uNight*(1.0-inn)); refl = 0.0; ao = 0.0; }
+  if(!gl_FrontFacing && m!=12 && m!=4 && m!=27){ col = vec3(0.0); em = vec3(0.15,0.115,0.085)*mix(1.0,0.4,uNight*(1.0-inn)); refl = 0.0; ao = 0.0; }
   vec3 vdir = normalize(dlW-cameraPosition);
   if(refl>0.0){ vec3 r = reflect(vdir, rN); r.y = abs(r.y); float fz = 0.10+0.90*pow(1.0-max(dot(-vdir,rN),0.0),4.0);
     if(inn > 0.5) em += uIn*0.20*fz*refl; else {
     vec3 sk = dlSky(r, 1.0); float hz = smoothstep(0.02,0.22, r.y + (texture2D(uNoise, vec2(atan(r.x,r.z)*0.9,0.3)).g-0.5)*0.22); sk = mix(mix(vec3(0.20,0.17,0.15),vec3(0.02,0.022,0.035),uNight), sk, hz);
     em += sk*fz*refl*(m==13?1.0:0.95)*mix(0.35,1.0,ao); if(m==13) em += uLampC*uLampK*tw.r*0.10; } }
-  em += col*(inn > 0.5 ? uIn*uInK*(0.55+0.45*dlNW.y)*0.95*ao : dlLampLight(tw, dlW, dlNW)*ao);
+  em += col*(inn > 0.5 ? uIn*uInK*(0.82+0.24*dlNW.y+0.10*dlNW.x)*ao : dlLampLight(tw, dlW, dlNW)*ao);
   dlInn = inn; dlAO = ao; dlRo = ro; dlMe = me; dlEm = em; dlBump = bump; diffuseColor.rgb = col;
 }
 `;

@@ -20,6 +20,7 @@ export function styleOf(h) {
 }
 function base(b, h, colr = 0x9c9079) { // plinth down into the slope
   const w = h.w / 2, d = h.d; let lo = 0; for (const [lx, lz] of [[-w, 0], [w, 0], [-w, d], [w, d], [0, 0], [0, d]]) { const n = FACE[h.face]; lo = Math.min(lo, g(h.ox + n[1] * lx - n[0] * lz + n[0] * 0.3, h.oz - n[0] * lx - n[1] * lz + n[1] * 0.3) - h.y); }
+  b.col(0x3a2f28, C.MATTE).quad([-w, lo * 0.5 - 0.12, 0], [w, lo * 0.5 - 0.12, 0], [w, lo * 0.5 - 0.12, -d], [-w, lo * 0.5 - 0.12, -d]);
   if (lo > -0.05) return; b.col(colr, C.ASHLAR).box(0, lo - 0.5, -d / 2, h.w + 0.06, -lo + 0.52, d + 0.06, 'xXzZ');
 }
 export function house(b, h) {
