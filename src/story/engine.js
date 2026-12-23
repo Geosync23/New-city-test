@@ -2,12 +2,12 @@
 import { STEPS, byId, SIDES, TALKS, REPLIES, HINTS, finale } from './script.js';
 /** host: {say,pick,toast,banner,msg,hint,sfx,wait,direct,release,give,gift,has,earn,ticket,collect,waiting,uniform,summary,credits,shot,music,hour(),day(),place(),goal(o),save(s),stepDone(id),inBuilding(id)} */
 export function createEngine(H, saved) {
-  const S = { v: 2, step: STEPS[0].id, f: {}, sides: {}, done: {}, began: {}, ended: {}, day: 1, dayStart: H.simDay?.() ?? 1, ...(saved || {}) }; let running = false, hint = null, hintT = 0, job = null, talking = false, dead = false, lastSig = '', waitingFor = null;
+  const S = { v: 2, step: STEPS[0].id, f: {}, sides: {}, done: {}, began: {}, ended: {}, day: 1, dayStart: H.simDay?.() ?? 1, ...(saved || {}) }; let roofT = 0, running = false, hint = null, hintT = 0, job = null, talking = false, dead = false, lastSig = '', waitingFor = null;
   const save = () => H.save({ ...S }), x = {
     f: S.f, get day() { return S.day; }, get hour() { return H.hour(); }, set(k, v) { S.f[k] = v; save(); }, inPlace: p => H.inBuilding(p), side(id) { if (!S.sides[id]) { S.sides[id] = 1; save(); } },
     say: (k, t, m) => H.say(k, t, m), async pick(k, t, c, m) { const r = await H.say(k, t, m, Object.entries(c).map(([id, label]) => ({ id, label }))); return r ?? Object.keys(c)[0]; }, hint(id) { const h = HINTS[id]; if (h && !S.f['hint.' + id]) { hint = id; hintT = 0; } },
-  }; Object.assign(x, Object.fromEntries(['toast', 'banner', 'msg', 'sfx', 'wait', 'direct', 'release', 'give', 'gift', 'has', 'earn', 'ticket', 'collect', 'waiting', 'uniform', 'summary', 'credits', 'shot', 'music', 'canPlace'].map(k => [k, (...a) => H[k]?.(...a)])));
-  const step = () => byId[S.step], tryRun = async (what, fn) => { try { await fn(); } catch (e) { console.error('story', what, e); } }, txt = s => typeof s.text === 'function' ? s.text(x) : s.text, hr = () => { const h = x.hour; return h < 5 ? h + 24 : h; }, early = s => s.from != null && hr() < s.from, late = s => s.until != null && hr() >= s.until && !s.busy?.(x);
+  }; Object.assign(x, Object.fromEntries(['toast', 'banner', 'msg', 'sfx', 'wait', 'direct', 'release', 'give', 'gift', 'has', 'earn', 'ticket', 'collect', 'waiting', 'uniform', 'summary', 'credits', 'shot', 'music', 'canPlace', 'canCook'].map(k => [k, (...a) => H[k]?.(...a)])));
+  const step = () => byId[S.step], tryRun = async (what, fn) => { try { await fn(); } catch (e) { console.error('story', what, e); } }, sb = s => typeof s.sub === 'function' ? s.sub(x) : s.sub, txt = s => typeof s.text === 'function' ? s.text(x) : s.text, hr = () => { const h = x.hour; return h < 5 ? h + 24 : h; }, early = s => s.from != null && hr() < s.from, late = s => s.until != null && hr() >= s.until && !s.busy?.(x);
   function advance(i) {
     // jump over everything already done, or no longer possible; days wait for morning
     for (; i < STEPS.length; i++) { const s = STEPS[i]; if (s.day > x.day && s.id !== 'free') { break; } if (s.done(x)) { S.done[s.id] = 1; continue; } if (s.skip?.(x)) { S.done[s.id] = 2; continue; } break; }
@@ -15,7 +15,7 @@ export function createEngine(H, saved) {
   }
   async function begin() { const s = step(); if (S.began[s.id]) return; S.began[s.id] = 1; save(); if (s.start) await tryRun(s.id + '.start', () => s.start(x)); }
   function goal() {
-    if (job) { H.goal({ ...job, step: 'job' }); return; } const s = step(), e = early(s), p = s.progress?.(x), wait = s.day > x.day || late(s); let sub = s.sub;
+    if (job) { H.goal({ ...job, step: 'job' }); return; } const s = step(), e = early(s), p = s.progress?.(x), wait = s.day > x.day || late(s); const sub = sb(s);
     H.goal(wait ? { step: s.id, text: s.lateText || 'Call it a night', sub: 'Bed is on the ninth floor', target: { spot: 'flat.bed', via: 1 }, icon: 'bed' } : e ? { step: s.id, text: s.waitText, sub: 'Look around, eat something, take a ride', target: null, until: s.from, icon: 'clock' } : { step: s.id, text: txt(s), sub, target: s.target(x), icon: s.icon, progress: p });
   }
   const api = {
@@ -23,8 +23,8 @@ export function createEngine(H, saved) {
     async start() { goal(); await begin(); goal(); },
     async tick(dt) {
       if (dead) return; if (hint) { const h = HINTS[hint]; hintT += dt; if (h[2](x) || hintT > 26) { S.f['hint.' + hint] = 1; hint = null; H.hint(null); save(); } else H.hint(hintT > 0.8 ? h : null); }
-      if (S.f.inRoof && !S.f.finale && step().id === 'roof' && !running && !talking) { running = true; await tryRun('finale', () => finale(x)); running = false; }
-      const s = step(); if (running || talking) { goal(); return; } if (s.bed && (S.f.wokeAtBed || (H.simDay() > S.dayStart && x.hour > 5 && x.hour < 14))) { S.f.wokeAtBed = 0; S.day = s.day + 1; S.dayStart = H.simDay(); } const ok = s.day <= x.day && s.done(x), sk = !ok && s.day <= x.day && s.skip?.(x);
+      if (S.f.inRoof && !S.f.finale && step().id === 'roof' && !running && !talking && ((roofT += dt) > 80 || (H.guests?.() ?? 9) >= 4)) { running = true; await tryRun('finale', () => finale(x)); running = false; }
+      const s = step(); if (running || talking) { goal(); return; } if (s.arrive && s.day <= x.day && (s.from == null || hr() >= s.from - (s.lead || 0)) && !late(s) && S.began['a.' + s.id] !== H.simDay()) { S.began['a.' + s.id] = H.simDay(); save(); tryRun(s.id + '.arrive', () => s.arrive(x)); } if (s.bed && (S.f.wokeAtBed || (H.simDay() > S.dayStart && x.hour > 5 && x.hour < 14))) { S.f.wokeAtBed = 0; S.day = s.day + 1; S.dayStart = H.simDay(); } const ok = s.day <= x.day && s.done(x), sk = !ok && s.day <= x.day && s.skip?.(x);
       if (ok || sk) { running = true; S.done[s.id] = ok ? 1 : 2; if (ok) H.stepDone(s.id); if (s.end && !S.ended[s.id]) { S.ended[s.id] = 1; if (ok || ['shift', 'show'].includes(s.id)) await tryRun(s.id + '.end', () => s.end(x)); } advance(s.i + 1); goal(); running = false; begin().then(goal); }
       else if (!S.began[s.id] && s.day <= x.day) begin().then(goal); goal();
     },
@@ -47,9 +47,9 @@ export function createEngine(H, saved) {
         case 'talk': n('chats'); break; case 'reply': REPLIES[d.id]?.(x); if (/^job/.test(d.id || '')) f.job = 1; break; default: return;
       } save();
     },
-    jobGoal(g) { job = g; goal(); }, remind() { const s = step(); return s.sub; }, refresh: goal,
-    tasks() { const s = step(), l = STEPS.filter(q => q.day === Math.min(x.day, 3) && q.id !== 'free' && S.done[q.id] !== 2 && (q.i <= s.i || S.done[q.id])).map(q => ({ text: txt(q), sub: q.sub, done: S.done[q.id] === 1, now: q.id === s.id })); for (const k in S.sides) if (SIDES[k]) l.push({ text: SIDES[k].text, sub: SIDES[k].sub, done: !!SIDES[k].done(x) }); return l; },
-    shopList() { const l = []; if (!S.f.cooked) l.push({ item: 'pasta', n: 1 }, { item: 'tomato', n: 1 }, { item: 'onion', n: 1 }); if (S.f.catfood && !S.f.gravyFed && !S.f.hasCatfood) l.push({ item: 'catfood', n: 1 }); return l; }, stop() { dead = true; }, state: () => ({ ...S }),
+    jobGoal(g) { job = g; goal(); }, remind() { return sb(step()); }, refresh: goal,
+    tasks() { const s = step(), l = STEPS.filter(q => q.day === Math.min(x.day, 3) && q.id !== 'free' && S.done[q.id] !== 2 && (q.i <= s.i || S.done[q.id])).map(q => ({ text: txt(q), sub: sb(q), done: S.done[q.id] === 1, now: q.id === s.id })); for (const k in S.sides) if (SIDES[k]) l.push({ text: SIDES[k].text, sub: SIDES[k].sub, done: !!SIDES[k].done(x) }); return l; },
+    shopList() { const l = []; if (!S.f.cooked) for (const item of ['pasta', 'tomato', 'onion']) if (!H.has(item)) l.push({ item, n: 1 }); if (S.f.catfood && !S.f.gravyFed && !S.f.hasCatfood) l.push({ item: 'catfood', n: 1 }); return l; }, stop() { dead = true; }, state: () => ({ ...S }),
   };
   return api;
 }
