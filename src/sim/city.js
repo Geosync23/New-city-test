@@ -65,7 +65,7 @@ export class City {
     this.laneOf = new Map();
     for (const e of R.edges) {
       const a = ix.get(e.a), b = ix.get(e.b), c = new Curve(e.pts), ra = Math.min(nodes[a].r, c.len * .4), rb = Math.min(nodes[b].r, c.len * .4), mid = slice(c, ra, c.len - rb), o = e.lane ?? 1.75;
-      const mk = (pts, f, t, dir) => { const L = { i: this.lanes.length, edge: e.id, dir, from: f, to: t, c: new Curve(offset(pts, o)), next: [], cross: [], vmax: e.speed ?? 8.5 }; L.len = L.c.len; L.axis = Math.abs(Math.sin(L.c.at(L.len).yaw)) > .7 ? 0 : 1; this.lanes.push(L); nodes[f].out.push(L.i); nodes[t].in.push(L.i); this.laneOf.set(e.id + ':' + dir, L.i); return L; };
+      const mk = (pts, f, t, dir) => { const L = { i: this.lanes.length, edge: e.id, dir, from: f, to: t, c: new Curve(offset(pts, o)), next: [], cross: [], vmax: e.speed ?? 9.5 }; L.len = L.c.len; L.axis = Math.abs(Math.sin(L.c.at(L.len).yaw)) > .7 ? 0 : 1; this.lanes.push(L); nodes[f].out.push(L.i); nodes[t].in.push(L.i); this.laneOf.set(e.id + ':' + dir, L.i); return L; };
       const A = mk(mid, a, b, 0), B = mk([...mid].reverse(), b, a, 1); A.opp = B.i; B.opp = A.i;
     }
     nodes.forEach((n, ni) => { for (const i of n.in) for (const j of n.out) {

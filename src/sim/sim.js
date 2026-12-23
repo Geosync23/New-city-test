@@ -87,7 +87,7 @@ export class Sim {
   // ---- lorries from outside ----
   truck(T, dt) {
     const S = this.S, v = S.veh[T.v], p = S.people[T.driver], m = this.min, c = this.city, tr = this.traffic; if (T.st === 'out') {
-      const plan = T.i === 0 ? [302] : [292, 690]; const r = plan.findIndex((t, k) => m >= t && m < t + 240 && T.run < S.day * 10 + k); if (r < 0) return; const node = c.exits[T.i % Math.max(1, c.exits.length)] ?? this.corner(T.i);
+      const plan = T.i === 0 ? [285] : [268, 690]; const r = plan.findIndex((t, k) => m >= t && m < t + 240 && T.run < S.day * 10 + k); if (r < 0) return; const node = c.exits[T.i % Math.max(1, c.exits.length)] ?? this.corner(T.i);
       if (!T.loaded) { T.loaded = 1; T.stops = []; const put = (k, list) => { const b = this.kinds[k]; if (b < 0) return; const cg = list || this.shops.reorder(S.biz[b]); for (const q of cg) { add(S.made, q.item, q.n); pay(this, S.biz[b], S.world, PROD[q.item].cost * q.n); } if (cg.length || list) T.stops.push({ b, cargo: cg }); }; if (T.i === 0) { put('grocery'); put('cafe'); put('clothes'); } else { T.stops.push({ b: this.kinds.depot, cargo: [] }); this.depot.loadTruck(T); if (r === 1 && !T.parcels.length) { T.run = S.day * 10 + r; T.loaded = 0; return; } } }
       if (!tr.spawnExit(v, node)) return; T.run = S.day * 10 + r; T.loaded = 0; Object.assign(p, { veh: v.id, seatNo: 0, vis: 1, at: 'work', place: 0, anim: A.drive }); T.home = node; this.nextStop(T); return;
     }
