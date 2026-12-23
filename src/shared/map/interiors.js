@@ -30,9 +30,15 @@ function house(b) {
     wall(x0, z0, x1, z1, ht = 3, open = [], o = {}) {
       const y = o.y ?? h.y, th = (o.th ?? 0.2) / 2, len = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / len, uz = (z1 - z0) / len;
       const seg = (s, e, a, c) => { if (e - s < 0.02 || c - a < 0.02) return; const p = [x0 + ux * s, z0 + uz * s], q = [x0 + ux * e, z0 + uz * e]; solidRect(R(Math.min(p[0], q[0]) - Math.abs(uz) * th, Math.min(p[1], q[1]) - Math.abs(ux) * th, Math.max(p[0], q[0]) + Math.abs(uz) * th, Math.max(p[1], q[1]) + Math.abs(ux) * th), Y + a, Y + c, { b: b.id, wall: D.walls.length, ext: !!o.ext }); };
-      let s = 0;
-      for (const [c, w, top = 2.2, sill = 0] of [...open].sort((a, c) => a[0] - c[0])) { seg(s, c - w / 2, y, y + ht); if (sill) seg(c - w / 2, c + w / 2, y, y + sill); seg(c - w / 2, c + w / 2, y + top, y + ht); s = c + w / 2; }
-      seg(s, len, y, y + ht);
+      // cut the wall into columns at every opening edge, fill only what no opening covers
+      const X = [0, len]; for (const [c, w] of open) X.push(Math.max(0, c - w / 2), Math.min(len, c + w / 2)); X.sort((p, q) => p - q);
+      let run = null; const close = () => { if (run) for (const [p, q] of run.gaps) seg(run.s, run.e, p, q); run = null; };
+      for (let k = 1; k < X.length; k++) {
+        const s0 = X[k - 1], e = X[k], m = (s0 + e) / 2; if (e - s0 < 0.01) continue;
+        let gaps = [[y, y + ht]]; for (const [c, w, top = 2.2, sill = 0] of open) if (Math.abs(m - c) < w / 2) gaps = gaps.flatMap(([p, q]) => y + top <= p || y + sill >= q ? [[p, q]] : [[p, y + sill], [y + top, q]].filter(g => g[1] - g[0] > 0.02));
+        if (run && JSON.stringify(run.gaps) === JSON.stringify(gaps)) run.e = e; else { close(); run = { s: s0, e, gaps }; }
+      }
+      close();
       const a = T(x0, z0), c = T(x1, z1);
       D.walls.push({ b: b.id, room: o.room || room, x0: a[0], z0: a[1], x1: c[0], z1: c[1], y0: Y + y, y1: Y + y + ht, th: th * 2, open: open.map(([d, w, t = 2.2, sl = 0, glass]) => ({ d, w, top: t, sill: sl, glass: glass ?? sl > 0 })), ext: !!o.ext, col: o.col, kind: o.kind });
       return h;

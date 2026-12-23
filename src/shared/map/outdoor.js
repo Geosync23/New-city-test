@@ -28,7 +28,11 @@ export function planOutdoor() {
       lane(s, dir > 0 ? s.a : s.b, dir > 0 ? s.b : s.a, pts); if (dir > 0) s.len = O.lanes[O.lanes.length - 1].len;
     }
   }
+  // way out of town: Viaduct Street runs on to the east below the railway
+  const X1 = 330, xs = { id: 'x54', name: 'Harbour Road', a: 'j54', b: 'exit', axis: 'x', kind: 'exit', i: 5, j: 4, len: X1 - X[5] }; O.junctions.push({ id: 'exit', i: 6, j: 4, x: X1, y: groundAt(X1, Z[4]), z: Z[4], lights: false, exit: true });
+  for (const dir of [1, -1]) { const pts = []; for (let k = 0; k <= 20; k++) { const t = X[5] + STOP + (X1 - X[5] - STOP) * (dir > 0 ? k : 20 - k) / 20; pts.push(pt(t, Z[4] + dir * LANE)); } lane(xs, dir > 0 ? 'j54' : 'exit', dir > 0 ? 'exit' : 'j54', pts); }
   O.roads.nodes = O.junctions; O.roads.edges = O.streets.filter(s => s.kind !== 'steps').map(s => { const p = [], ax = s.axis === 'x'; const a = ax ? X[s.i] : Z[s.j], b = ax ? X[s.i + 1] : Z[s.j + 1]; for (let k = 0; k <= 24; k++) { const t = a + (b - a) * k / 24; const x = ax ? t : s.kind === 'serpentine' ? serpX(t) : X[s.i], z = ax ? Z[s.j] : t; p.push([x, groundAt(x, z), z]); } return { id: s.id, a: s.a, b: s.b, name: s.name, width: ROAD * 2, pts: p, bridge: s.kind === 'bridge', kind: s.kind, len: s.len }; });
+  O.roads.edges.push({ id: 'x54', a: 'j54', b: 'exit', name: xs.name, width: ROAD * 2, pts: Array.from({ length: 13 }, (_, k) => pt(X[5] + (X1 - X[5]) * k / 12, Z[4])).map(p => [p.x, p.y, p.z]), kind: 'exit', len: xs.len });
   // connectors
   const base = [...O.lanes];
   for (const a of base) for (const b of base) {
@@ -42,6 +46,7 @@ export function planOutdoor() {
     const l = { id: a.id + '>' + b.id, from: a.to, to: a.to, junction: a.to, street: null, pts, next: [b.id], conn: true, turn, a: a.id, b: b.id }; lenOf(l); O.lanes.push(l); a.next.push(l.id);
   }
   const L = new Map(O.lanes.map(l => [l.id, l]));
+  { const a = L.get('x54+'), b = L.get('x54-'), p = a.pts[a.pts.length - 1], l = { id: 'x54+>x54-', from: 'exit', to: 'exit', junction: 'exit', street: null, conn: true, turn: 'l', a: a.id, b: b.id, next: [b.id], pts: Array.from({ length: 9 }, (_, k) => { const t = k / 8 * Math.PI; return { x: p.x + Math.sin(t) * LANE * 2, y: p.y, z: Z[4] + Math.cos(t) * LANE }; }) }; lenOf(l); O.lanes.push(l); L.set(l.id, l); a.next.push(l.id); }
   // bus loop and stops
   const loop = ['e01+', 'e11+', 'e21+', 'n31+', 'n32+', 'e33+', 'n43+', 'e34-', 'e24-', 'e14-', 'e04-', 'n03-', 'n02-', 'n01-'];
   loop.forEach((id, k) => O.busLoop.push(id, id + '>' + loop[(k + 1) % loop.length]));
@@ -50,7 +55,7 @@ export function planOutdoor() {
   // kerb parking
   const r = rng(4242); let pn = 0;
   for (const l of base) {
-    const st = O.streets.find(s => s.id === l.street); if (st.kind !== 'road') continue;
+    const st = O.streets.find(s => s.id === l.street); if (st?.kind !== 'road') continue;
     for (let s = 9; s < l.len - 9; s += 6.4) {
       const p = at(l, s), rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw), x = p.x + rx * 2.6, z = p.z + rz * 2.6;
       if (O.busStops.some(b => b.lane === l.id && Math.abs(b.s - s) < 13)) continue;

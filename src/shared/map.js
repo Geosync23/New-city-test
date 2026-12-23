@@ -114,7 +114,7 @@ const gnode = (x, z) => node(x, groundAt(x, z), z);
     else { const serp = s.kind === 'serpentine', off = serp ? 12.75 : C; lines.push({ ax: false, at: X[s.i] + side * off, a: Z[s.j] + C, b: Z[s.j + 1] - C, n0: cn(s.i, s.j, side, 1), n1: cn(s.i, s.j + 1, side, -1), t: serp ? [Z[s.j] + C + 0.01, Z[s.j + 1] - C - 0.01] : [], kind: 'pave', s }); }
   }
   // crossings
-  for (const J of O.junctions) { const { i, j } = J; for (const [d, a, b] of [['n', [-1, -1], [1, -1]], ['s', [-1, 1], [1, 1]], ['w', [-1, -1], [-1, 1]], ['e', [1, -1], [1, 1]]]) link(cn(i, j, ...a), cn(i, j, ...b), T.drivable(T.armKind(i, j, d)) ? 'cross' : 'pave', J.id); }
+  for (const J of O.junctions) { const { i, j } = J; if (J.exit) continue; for (const [d, a, b] of [['n', [-1, -1], [1, -1]], ['s', [-1, 1], [1, 1]], ['w', [-1, -1], [-1, 1]], ['e', [1, -1], [1, 1]]]) link(cn(i, j, ...a), cn(i, j, ...b), T.drivable(T.armKind(i, j, d)) ? 'cross' : 'pave', J.id); }
   // doors and stops attach to the pavement line in front
   const attach = (id, x, z) => { let best = null, bd = 8; for (const l of lines) { const t = l.ax ? x : z, d = Math.abs((l.ax ? z : x) - l.at); if (t > l.a - 0.5 && t < l.b + 0.5 && d < bd) { bd = d; best = l; } } if (best) { const t = T.clamp(best.ax ? x : z, best.a + 0.1, best.b - 0.1), n = best.ax ? gnode(t, best.at) : gnode(best.at, t); best.t.push([t, n]); link(id, n, 'pave'); return true; } return false; };
   const quay = []; // doors on the promenade
