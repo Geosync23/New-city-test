@@ -14,7 +14,7 @@ export function createCam(G) {
     setView(fn, T = 0.8, { max = 0, alive = null } = {}) { c.view = fn; c.viewEnd = max ? performance.now() + max * 1000 : 0; c.viewAlive = alive; viewO.k = null; c.glide(T); return () => { if (c.view === fn) { c.view = null; c.glide(0.7); } }; },
     talk(a, b) { // over-the-shoulder two-shot; picks the side with free sight
       const p = a.pos || a, q = b.pos || b, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l; let best = null;
-      for (const s of [1, -1]) for (const w of [2.5, 1.9, 1.3]) { const mx = p.x - dx / l * 0.85 + nx * s * w * 0.62, mz = p.z - dz / l * 0.85 + nz * s * w * 0.62, r = G.space ? G.space.ray(q.x, q.y + 1.5, q.z, mx, p.y + 1.75, mz, 0.12) : 1; const v = r + w * 0.05; if (!best || v > best.v) best = { v, pos: [mx, p.y + 1.72, mz] }; }
+      for (const s of [1, -1]) for (const w of [2.5, 1.9, 1.3]) { const mx = p.x - dx / l * 0.85 + nx * s * w * 0.62, mz = p.z - dz / l * 0.85 + nz * s * w * 0.62, r = G.space ? G.space.ray(q.x, q.y + 1.5, q.z, mx, p.y + 1.75, mz, 0.12) : 1; const rl = G.map?.rail, track = rl && Math.abs(p.y - rl.y - 1) < 2 && rl.tracks.some(t => Math.abs(t.z - mz) < 1.9), v = r + w * 0.05 - (track ? 0.9 : 0); /* trains come through there */ if (!best || v > best.v) best = { v, pos: [mx, p.y + 1.72, mz] }; }
       return c.shot({ pos: best.pos, look: [lerp(p.x, q.x, 0.78), (p.y + q.y) / 2 + 1.3, lerp(p.z, q.z, 0.78)], fov: 38, talk: true });
     },
     shake(a) { c.shakeA = Math.min(1, c.shakeA + a); },
