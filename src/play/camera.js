@@ -10,7 +10,7 @@ export function createCam(G) {
     glide(T = 0.7) { from.eye.copy(camera.position); from.q.copy(camera.quaternion); from.fov = camera.fov; c.blendT = 0; from.T = T; },
     snap() { c.blendT = 1; first = true; },
     shot(s) { c.glide(s.ease ?? 0.8); const e = { ...s }; c.shots.push(e); return () => { const i = c.shots.indexOf(e); if (i < 0) return; c.shots.splice(i, 1); c.glide(s.easeOut ?? 0.7); }; },
-    setView(fn, T = 0.8) { c.view = fn; c.glide(T); return () => { if (c.view === fn) { c.view = null; c.glide(0.7); } }; },
+    setView(fn, T = 0.8) { c.view = fn; viewO.k = null; c.glide(T); return () => { if (c.view === fn) { c.view = null; c.glide(0.7); } }; },
     talk(a, b) { // over-the-shoulder two-shot; picks the side with free sight
       const p = a.pos || a, q = b.pos || b, dx = q.x - p.x, dz = q.z - p.z, l = Math.hypot(dx, dz) || 1, nx = -dz / l, nz = dx / l; let best = null;
       for (const s of [1, -1]) for (const w of [2.5, 1.9, 1.3]) { const mx = p.x - dx / l * 0.85 + nx * s * w * 0.62, mz = p.z - dz / l * 0.85 + nz * s * w * 0.62, r = G.space ? G.space.ray(q.x, q.y + 1.5, q.z, mx, p.y + 1.75, mz, 0.12) : 1; const v = r + w * 0.05; if (!best || v > best.v) best = { v, pos: [mx, p.y + 1.72, mz] }; }
@@ -23,7 +23,7 @@ export function createCam(G) {
     get moveYaw() { return c.mode === 'iso' && !c.shots.length ? c.isoYaw : c.shots.length || c.view ? Math.atan2(-(look.x - eye.x), -(look.z - eye.z)) : c.yaw; },
     update,
   };
-  const from = { eye: new V(), q: new THREE.Quaternion(), fov: 50, T: 0.7 }, q1 = new THREE.Quaternion(), M = new THREE.Matrix4(), up = new V(0, 1, 0); const clr = { a: null, b: null, r: 0.55 }; let first = true, chaseYaw = 0, t = 0;
+  const from = { eye: new V(), q: new THREE.Quaternion(), fov: 50, T: 0.7 }, q1 = new THREE.Quaternion(), M = new THREE.Matrix4(), up = new V(0, 1, 0); const viewO = { eye, look, fov: 50, focus, k: null }; const clr = { a: null, b: null, r: 0.55 }; let first = true, chaseYaw = 0, t = 0;
   const vfov = h => { const a = camera.aspect; return a >= 1 ? h : clamp(2 * Math.atan(Math.tan(h * Math.PI / 360) * Math.min(1.75, 0.95 / a)) * 180 / Math.PI, h, 74); };
   function clip(px, py, pz) { // spring arm: shorten quickly, recover slowly
     const r = G.space ? G.space.ray(focus.x, focus.y, focus.z, px, py, pz, 0.16) : 1; return r;
@@ -51,11 +51,11 @@ export function createCam(G) {
       const sp = p.speed || 0; spring(Y, p.pos.y + (p.visY || 0), 17, 0.95, dt); const port = camera.aspect < 1;
       if (c.lookT > 1.4 && sp > 0.8) { const w = wrap(p.yaw - c.yaw), side = Math.abs(w) < 2.3 ? 1 : 0; c.yaw = wrap(c.yaw + w * side * (1 - Math.exp(-dt * (0.55 + sp * 0.22)))); c.pitch = damp(c.pitch, 0.23, 0.8, dt); }
       const inside = c.inside != null, D = Math.min(c.dist, inside ? 3.4 : 9) * (port ? 1.12 : 1) + sp * 0.10; const sh = inside ? 0.22 : 0.36, rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw); focus.x = damp(focus.x, p.pos.x + rx * sh, 26, dt); focus.z = damp(focus.z, p.pos.z + rz * sh, 26, dt); focus.y = Y.x + 1.52;
-      const ch = Math.cos(c.pitch), px = focus.x + Math.sin(c.yaw) * ch * D, py = focus.y + Math.sin(c.pitch) * D, pz = focus.z + Math.cos(c.yaw) * ch * D, k = clip(px, py, pz) * D - 0.12; c.arm = k < c.arm ? damp(c.arm, k, 28, dt) : damp(c.arm, k, 3.5, dt); if (c.arm > k + 0.4) c.arm = k + 0.4; c.arm = Math.max(0.35, c.arm); const f = c.arm / D; eye.set(lerp(focus.x, px, f), lerp(focus.y, py, f), lerp(focus.z, pz, f));
+      const pi = c.pitch + (c.lift3 || 0), ch = Math.cos(pi), px = focus.x + Math.sin(c.yaw) * ch * D, py = focus.y + Math.sin(pi) * D, pz = focus.z + Math.cos(c.yaw) * ch * D, free = q => clip(focus.x + Math.sin(c.yaw) * Math.cos(q) * D, focus.y + Math.sin(q) * D, focus.z + Math.cos(c.yaw) * Math.cos(q) * D) * D - 0.12; let k = free(pi); if (inside || k < 1.7) { let w = 0; if (k < 1.9 && c.lookT > 0.6) for (const u of [0.3, 0.55, 0.8]) { const k2 = free(c.pitch + u); if (k2 > k + 0.45) { w = u; if (k2 > 2.4) break; } } c.lift3 = damp(c.lift3 || 0, w, 3, dt); } else c.lift3 = damp(c.lift3 || 0, 0, 2, dt); c.arm = k < c.arm ? damp(c.arm, k, 28, dt) : damp(c.arm, k, 3.5, dt); if (c.arm > k + 0.4) c.arm = k + 0.4; c.arm = Math.max(0.35, c.arm); const f = c.arm / D; eye.set(lerp(focus.x, px, f), lerp(focus.y, py, f), lerp(focus.z, pz, f));
       const g = G.space?.under(eye.x, eye.z, eye.y + 0.3, 0.5).y ?? -99; if (eye.y < g + 0.25 && eye.y > g - 3) eye.y = g + 0.25; look.copy(focus); fov = 52 + clamp(sp - 2, 0, 3) * 1.6;
     }
     if (shot) { const P = typeof shot.pos === 'function' ? shot.pos() : shot.pos, L = typeof shot.look === 'function' ? shot.look() : shot.look; if (P) eye.set(P.x ?? P[0], P.y ?? P[1], P.z ?? P[2]); if (L) look.set(L.x ?? L[0], L.y ?? L[1], L.z ?? L[2]); if (shot.fov) fov = shot.fov; if (typeof shot.hold === 'number' && (shot.hold -= dt) <= 0) { c.shots.splice(c.shots.indexOf(shot), 1); c.glide(shot.easeOut ?? 0.7); } }
-    if (c.view) { const o = { eye, look, fov, focus }; c.view(o, dt); fov = o.fov; }
+    if (c.view) { const o = viewO; o.fov = fov; c.view(o, dt); fov = o.fov; }
     M.lookAt(eye, look, up); q1.setFromRotationMatrix(M); fov = (shot?.rawFov || c.view) ? fov : c.mode === 'iso' && !drive && !ride && !shot ? (camera.aspect < 1 ? 30 : 27) : vfov(fov);
     if (c.blendT < 1) { c.blendT = Math.min(1, c.blendT + dt / from.T); const s = c.blendT, e = s * s * s * (s * (6 * s - 15) + 10); camera.position.lerpVectors(from.eye, eye, e); camera.quaternion.slerpQuaternions(from.q, q1, e); camera.fov = lerp(from.fov, fov, e); }
     else { camera.position.copy(eye); camera.quaternion.copy(q1); camera.fov = first ? fov : damp(camera.fov, fov, 7, dt); }

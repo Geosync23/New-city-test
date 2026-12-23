@@ -47,8 +47,11 @@ export function parcel({ size = 1, fragile = false, weight = 1, text = '', seed 
   if (weight > 12) { const t = label(Math.round(weight) + ' kg', { w: 128, h: 64, bg: '#1d1b19', fg: '#ffd23d', font: '800 40px "Barlow Condensed","Arial Narrow",sans-serif' }); plane(0.17, 0.085, t, -w * 0.27, h * (fragile ? 0.85 : 0.75), d / 2 + 0.005, g); } g.userData = { w, h, d }; return g;
 }
 /** places the camera so that a w x h window around c fits on any screen. dir = from target towards camera */
-export function fit(o, c, dir, w, h, fov = 32, aspect = 1, shift = 0) {
-  const l = Math.hypot(dir[0], dir[1], dir[2]), t = Math.tan(fov * Math.PI / 360), D = Math.max(h / 2 / t, w / 2 / t / aspect); o.look.set(c[0] ?? c.x, (c[1] ?? c.y) - shift * h, c[2] ?? c.z); o.eye.copy(o.look).add(new THREE.Vector3(dir[0] / l * D, dir[1] / l * D, dir[2] / l * D)); o.fov = fov;
+export function fit(o, c, dir, w, h, fov = 32, aspect = 1, shift = 0, maxD = 99) {
+  const l = Math.hypot(dir[0], dir[1], dir[2]), t = Math.tan(fov * Math.PI / 360), D = Math.max(h / 2 / t, w / 2 / t / aspect); o.look.set(c[0] ?? c.x, (c[1] ?? c.y) - shift * h, c[2] ?? c.z); const G = globalThis.G, ex = dir[0] / l * D, ey = dir[1] / l * D, ez = dir[2] / l * D; let k = 1;
+  // a wall in the way: come closer and open the lens, the picture stays the same
+  if (G?.space) { k = Math.max(0.24, G.space.ray(o.look.x, o.look.y + 0.05, o.look.z, o.look.x + ex, o.look.y + ey, o.look.z + ez, 0.1)); if (k < 1) k = Math.max(0.24, k - 0.12 / D); const rm = G.map.roomById?.(G.player.room), top = rm ? (rm.y1 ?? 99) - 0.3 : 1e9; if (ey > 0 && o.look.y + ey * k > top) k = Math.max(0.24, (top - o.look.y) / ey); k = Math.min(k, maxD / D); } o.k = o.k == null ? k : damp(o.k, k, 6, 0.016); k = o.k;
+  o.eye.set(o.look.x + ex * k, o.look.y + ey * k, o.look.z + ez * k); o.fov = Math.min(88, 2 * Math.atan(t / k) * 180 / Math.PI);
 }
 const ray = new THREE.Raycaster(), nd = new THREE.Vector2();
 export const cast = (G, x, y) => { nd.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2); ray.setFromCamera(nd, G.camera); return ray; };
@@ -60,6 +63,11 @@ export const squash = (base = 1) => { const s = { x: 1, v: 0 }; return { kick(k 
 /** tiny tween list */
 export function tweens() { const L = []; return { add: (T, f, o = {}) => new Promise(r => L.push({ t: -(o.delay || 0), T, f, r, e: o.ease || (k => k * k * (3 - 2 * k)) })), update(dt) { for (let i = L.length - 1; i >= 0; i--) { const t = L[i]; t.t += dt; if (t.t < 0) continue; const k = Math.min(1, t.t / t.T); t.f(t.e(k), k); if (k >= 1) { L.splice(i, 1); t.r(); } } }, get n() { return L.length; } }; }
 export const back = k => 1 + 2.7 * (k - 1) ** 3 + 1.7 * (k - 1) ** 2;
+/** the one key light all games share (always in the scene, so no shader has to be rebuilt) */
+export function light(ctx, p, i = 3, d = 5) { const L = ctx.G.keyLight; if (!L) return; L.position.copy(p); L.userData.want = i; L.distance = d; ctx.defer(() => { L.userData.want = 0; }); }
 /** a frame placed at a spot: x right, y up, z towards the player who faces -z */
-export function stage(ctx, at) { const g = group(); g.position.set(at.x, at.y, at.z); g.rotation.y = at.rot ?? at.yaw ?? 0; ctx.add(g); g.updateMatrixWorld(true); const q = g.quaternion; return { g, w: (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(g.matrixWorld), dir: (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(q) }; }
+export function stage(ctx, at) { const g = group(); g.position.set(at.x, at.y, at.z); g.rotation.y = at.rot ?? at.yaw ?? 0; ctx.add(g); g.updateMatrixWorld(true); const q = g.quaternion; light(ctx, new THREE.Vector3(-0.5, 2.1, 0.7).applyMatrix4(g.matrixWorld)); return { g, w: (x, y, z) => new THREE.Vector3(x, y, z).applyMatrix4(g.matrixWorld), dir: (x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(q) }; }
 export { THREE, clamp, damp, spring };
+
+/** which side of a stage has more room for the camera: 1 or -1 */
+export function side(G, S, at, dir, D) { let b = 1, bk = -1; for (const s of [1, -1]) { const a = S.w(...at), d = S.dir(dir[0] * s, dir[1], dir[2]).normalize(), k = G.space.ray(a.x, a.y, a.z, a.x + d.x * D, a.y + d.y * D, a.z + d.z * D, 0.15); if (k > bk + 0.02) { bk = k; b = s; } } return b; }

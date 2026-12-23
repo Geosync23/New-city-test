@@ -1,5 +1,5 @@
 // Loading the van: a cutaway of the cargo hold. Heavy goes low, fragile goes on top, the first stop goes by the doors.
-import { mat, box, cyl, group, parcel, fit, onPlane, hitObj, stage, tweens, toScreen, label, plane, THREE, clamp, damp, spring } from './kit.js';
+import { mat, box, cyl, group, parcel, fit, onPlane, hitObj, light, stage, tweens, toScreen, label, plane, THREE, clamp, damp, spring } from './kit.js';
 export const CW = 0.4, CH = 0.3, COLS = 8, ROWS = 5;                 // cell size and hold size
 export const CELLS = [[1, 1], [1, 1], [2, 2], [2, 2]];               // cells taken per size class (w, h)
 export const cells = p => p.item === 'sofa' ? [3, 2] : p.size >= 3 ? [2, 2] : p.size === 2 ? [2, 1] : [1, 1];
@@ -17,7 +17,7 @@ export function load(ctx, args) {
   for (let i = 1; i < 6; i++) box(0.03, H + 0.24, 0.02, mat(0xcdb98d), -W / 2 + i * W / 6, H / 2 + 0.1, -0.465, van, 0.006); const cab = group(van, -W / 2 - 0.08, 0, 0); box(1.0, 0.72, 1.08, paint, -0.52, 0.2, 0, cab, 0.09); { const c = box(0.8, 0.62, 1.0, mat(0x263844, { roughness: 0.2, metalness: 0.2 }), -0.42, 0.78, 0, cab, 0.12); void c; } box(0.74, 0.1, 1.04, paint, -0.4, 1.1, 0, cab, 0.05); box(0.08, 0.12, 0.2, mat(0xfff2c4, { emissive: 0xffe08a, emissiveIntensity: 0.5 }), -1.02, 0.2, 0.36, cab, 0.03);
   for (const x of [-W / 2 - 0.55, W / 2 - 0.55]) { const w = cyl(0.33, 0.33, 0.2, rubber, x, -0.28, 0.42, van, 26); w.rotation.x = Math.PI / 2; const h = cyl(0.17, 0.17, 0.21, mat(0xd9d3c4, { metalness: 0.4, roughness: 0.4 }), x, -0.28, 0.42, van, 18); h.rotation.x = Math.PI / 2; } const door = group(van, W / 2 + 0.06, 0, -0.5); box(0.9, H + 0.28, 0.05, paint, 0.45, H / 2 + 0.12, 0, door, 0.02).castShadow = false; door.rotation.y = 0.25;
   for (let s = 0; s < nStops; s++) { const w = W / nStops, x = W / 2 - (s + 0.5) * w; plane(w * 0.94, 0.09, label('Stop ' + (s + 1), { w: 256, h: 56, bg: HUE[s % 7], fg: '#fff', font: '700 40px "Barlow Condensed","Arial Narrow",sans-serif' }), x, -0.09, 0.505, van); }
-  const lamp = new THREE.PointLight(0xffe2b0, 2.2, 4, 1.6); lamp.position.set(0, H + 0.1, 0.25); van.add(lamp);
+  light(ctx, S.w(0, 0.62 + H + 0.1, -0.35), 3.2, 5);
   // trolley with the parcels in front of the van
   const items = list.map((p, i) => { const [w, h] = cells(p), o = parcel({ size: p.size, fragile: p.fragile, weight: p.weight, seed: p.id + 3, text: '' }, [w * CW - 0.02, h * CH - 0.012, 0.52]); const tag = plane(0.16, 0.16, label(String(p.stop + 1), { w: 96, h: 96, bg: HUE[p.stop % 7], fg: '#fff', font: '800 74px "Barlow Condensed","Arial Narrow",sans-serif' }), w * CW / 2 - 0.12, h * CH - 0.1, 0.268, o); void tag; g.add(o); return { ...p, i, w, h, o, x: -1, y: -1, in: false, vy: 0, sq: { x: 1, v: 0 }, tilt: { x: 0, v: 0 }, home: null }; });
   const floorY = 0.02; let cx = 0, row = 0, rowH = 0; const TW = W + 0.62; items.sort((a, b) => b.h - a.h || b.w - a.w); for (const it of items) { const w = it.w * CW + 0.06; if (cx + w > TW) { cx = 0; row++; } it.home = new THREE.Vector3(-TW / 2 + cx + w / 2, floorY, 0.55 + row * 0.62); cx += w; rowH = row; it.o.position.copy(it.home); } void rowH;
