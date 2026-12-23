@@ -7,7 +7,7 @@ export function createEngine(H, saved) {
   const save = () => H.save({ ...S }), x = {
     f: S.f, get day() { return S.step === 'free' ? Math.max(4, H.simDay()) : S.day; }, get hour() { return H.hour(); }, set(k, v) { S.f[k] = v; save(); }, inPlace: p => H.inBuilding(p), side(id) { if (!S.sides[id]) { S.sides[id] = 1; save(); } },
     say: (k, t, m) => H.say(k, t, m), async pick(k, t, c, m) { const r = await H.say(k, t, m, Object.entries(c).map(([id, label]) => ({ id, label }))); return r ?? Object.keys(c)[0]; }, hint(id) { const h = HINTS[id]; if (h && !S.f['hint.' + id]) { hint = id; hintT = 0; } },
-  }; Object.assign(x, Object.fromEntries(['toast', 'banner', 'msg', 'sfx', 'wait', 'direct', 'release', 'give', 'gift', 'has', 'earn', 'ticket', 'collect', 'waiting', 'uniform', 'summary', 'credits', 'shot', 'music', 'canPlace', 'canCook', 'emote', 'there', 'arrival', 'emote2', 'point', 'reveal', 'canAct', 'act', 'fun', 'eat', 'carryCat'].map(k => [k, (...a) => H[k]?.(...a)])));
+  }; Object.assign(x, Object.fromEntries(['toast', 'banner', 'msg', 'sfx', 'wait', 'direct', 'release', 'give', 'gift', 'has', 'earn', 'ticket', 'collect', 'waiting', 'uniform', 'summary', 'credits', 'shot', 'music', 'canPlace', 'canCook', 'emote', 'there', 'arrival', 'emote2', 'point', 'reveal', 'canAct', 'act', 'fun', 'eat', 'carryCat', 'until', 'waitsAt', 'places', 'inCart'].map(k => [k, (...a) => H[k]?.(...a)])));
   const days = createDays(S, x, H, () => save()), step = () => byId[S.step], tryRun = async (what, fn) => { try { await fn(); } catch (e) { console.error('story', what, e); } }, sb = s => typeof s.sub === 'function' ? s.sub(x) : s.sub, txt = s => typeof s.text === 'function' ? s.text(x) : s.text, hr = () => { const h = x.hour; return h < 5 ? h + 24 : h; }, early = s => s.from != null && hr() < s.from, late = s => s.until != null && hr() >= s.until && !s.busy?.(x);
   function advance(i) {
     // jump over everything already done, or no longer possible; days wait for morning
@@ -21,7 +21,7 @@ export function createEngine(H, saved) {
   }
   const api = {
     S, x, get step() { return step(); }, get talking() { return talking; }, get running() { return running; },
-    async start() { goal(); await begin(); goal(); },
+    async start() { goal(); const s = step(); if (s.again && S.began[s.id]) { S.began[s.id] = 0; } await begin(); goal(); },
     async tick(dt) {
       if (dead) return; if (hint) { const h = HINTS[hint]; hintT += dt; if (h[2](x) || hintT > 26) { S.f['hint.' + hint] = 1; hint = null; H.hint(null); save(); } else H.hint(hintT > 0.8 ? h : null); }
       if (S.f.inRoof && !S.f.finale && step().id === 'roof' && !running && !talking && ((roofT += dt) > 85 || (H.guests?.() ?? 9) >= (roofT > 30 ? 3 : 4))) { running = true; await tryRun('finale', () => finale(x)); running = false; }
@@ -45,13 +45,14 @@ export function createEngine(H, saved) {
         case 'shift': if (d.state === 'start') f.shift = 1; if (d.state === 'done') { f.shiftDone = 1; f.shiftDay = x.day; f.stars = d.stars; f.parcels = (f.parcels || 0) + (d.n || 0); f.tips = (f.tips || 0) + (d.tips || 0); } break; case 'deliver': n('delivered'); break;
         case 'wear': n('outfits'); if (x.day >= 3 && d.id !== 'uniform') f.wore3 = 1; break; case 'placed': f.placed = 1; break; case 'enterCar': f.drove = 1; break; case 'ride': f['ride.' + d.kind] = 1; n('rides'); break;
         case 'activity': if (d.result?.ok) { n('plays'); if (d.id === 'cook') f.cooked = 1; if (['gym', 'kite', 'stones', 'dance', 'chess'].includes(d.id) && x.day >= 3) f.fun3 = 1; if (d.id === 'fly') { f.flew = 1; f.flyScore = d.result.score ?? 0.8; if (H.phase?.() === 'show') f.showSeen = 1; } } break;
-        case 'sit': if (/^theatre/.test(d.id || '') && ['seating', 'show'].includes(H.phase?.())) f.seated = 1; break; case 'showEnd': case 'applause': if (f.seated || (H.inBuilding('theatre') && x.day >= 3)) f.showSeen = 1; break; case 'photo': f.photos = (f.photos || 0) + 1; if (f.picPlace && H.nearPoi?.(f.picPlace, 45)) f.picDone = x.day; if (H.near?.('lookout.bench', 30)) f.photoLookout = 1; break;
+        case 'interact': if (f.tour && d.id === 'flat.fridge') f.tour.fridge = 1; else return; break; case 'shower': if (f.tour) f.tour.shower = 1; break;
+        case 'sit': if (f.tour) f.tour.sofa = 1; if (/^theatre/.test(d.id || '') && ['seating', 'show'].includes(H.phase?.())) f.seated = 1; break; case 'showEnd': case 'applause': if (f.seated || (H.inBuilding('theatre') && x.day >= 3)) f.showSeen = 1; break; case 'photo': f.photos = (f.photos || 0) + 1; if (f.picPlace && H.nearPoi?.(f.picPlace, 45)) f.picDone = x.day; if (H.near?.('lookout.bench', 30)) f.photoLookout = 1; break;
         case 'talk': n('chats'); break; case 'reply': if (/^day\./.test(d.id || '')) { days.reply(d.id); break; } REPLIES[d.id]?.(x); if (/^job/.test(d.id || '')) f.job = 1; break; default: return;
       } save();
     },
     jobGoal(g) { job = g; goal(); }, remind() { return sb(step()); }, refresh: goal,
     tasks() { const s = step(), l = STEPS.filter(q => q.day === Math.min(x.day, 3) && q.id !== 'free' && S.done[q.id] !== 2 && (q.i <= s.i || S.done[q.id])).map(q => ({ text: txt(q), sub: sb(q), done: S.done[q.id] === 1, now: q.id === s.id })); for (const k in S.sides) if (SIDES[k]) l.push({ text: SIDES[k].text, sub: SIDES[k].sub, done: !!SIDES[k].done(x) }); return [...days.tasks(), ...l]; }, days,
-    shopList() { const l = []; if (!S.f.cooked) for (const item of ['pasta', 'tomato', 'onion']) if (!H.has(item)) l.push({ item, n: 1 }); if (S.f.catfood && !S.f.gravyFed && !S.f.hasCatfood) l.push({ item: 'catfood', n: 1 }); return l; }, stop() { dead = true; }, state: () => ({ ...S }),
+    shopList() { const l = []; if (!S.f.cooked) for (const item of ['pasta', 'tomato', 'onion']) if (!H.has(item) && !H.inCart?.(item)) l.push({ item, n: 1 }); if (S.f.catfood && !S.f.gravyFed && !S.f.hasCatfood && !H.inCart?.('catfood')) l.push({ item: 'catfood', n: 1 }); return l; }, stop() { dead = true; }, state: () => ({ ...S }),
   };
   return api;
 }
