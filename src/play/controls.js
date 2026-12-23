@@ -50,7 +50,7 @@ export function createControls(G, root) {
       if (c.two) th = held.gas ? 1 : held.brk ? -1 : 0; if (y || x) { th = -y; const k = clamp(1.05 - v * 0.018, 0.55, 1); c.kSteer = damp(c.kSteer, x * k, x ? 9 : 14, dt); } else c.kSteer = damp(c.kSteer, 0, 14, dt); if (Math.abs(c.kSteer) > 0.02) st = c.kSteer; if (pad.on) { if (Math.abs(pad.lx) > 0.02) st = Math.sign(pad.lx) * Math.pow(Math.abs(pad.lx), 1.4); if (pad.rt > 0.03 || pad.lt > 0.03) th = pad.rt - pad.lt; if (pad.rx || pad.ry) G.cam.drag(pad.rx * dt * 520, pad.ry * dt * 420); }
       if (P.frozen) { st = 0; th = -0.6 * Math.min(1, v); hand = false; } c.steer = st; c.throttle = th; c.hand = hand;
     }
-    const t = I.touch, on = !G.act.current && !G.ui?.modal; side.hidden = !on; bHorn.hidden = !d; bExit.hidden = !d; bView.hidden = d || P.state === 'ride' || !t; bView.style.display = bView.hidden ? 'none' : ''; ped.classList.toggle('on', d && c.two && on && t); side.style.bottom = d && c.two ? '190px' : ''; const m = G.cam.mode; if (m !== c._m) { c._m = m; bView.innerHTML = icon(m === 'iso' ? 'third' : 'iso', 26); }
+    const t = I.touch, on = !G.act.current && !G.ui?.modal; side.hidden = !on; bHorn.hidden = !d; bExit.hidden = !d; bView.hidden = d || P.state === 'ride' || !t; bView.style.display = bView.hidden ? 'none' : ''; ped.classList.toggle('on', d && c.two && on && t); side.style.bottom = d && c.two ? '250px' : ''; const m = G.cam.mode; if (m !== c._m) { c._m = m; bView.innerHTML = icon(m === 'iso' ? 'third' : 'iso', 26); }
   };
   c.release = () => { sp = lp = iso = pinch = null; stick.classList.remove('on'); }; c.setTwo = v => { c.two = v; G.save.set('twoThumb', v); };
   return c;
