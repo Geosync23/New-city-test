@@ -28,7 +28,9 @@ Ids and args: `cook{dish?,items?,at}` `load{parcels:[{id,size,weight,fragile,sto
 **Camera** `G.cam.mode` `'iso'|'third'`, `G.cam.setMode(m)`, `G.cam.shot({pos,look,fov,ease,hold})` returns release(), `G.cam.talk(a,b)`, `G.cam.shake(amount)`, `G.cam.focus` (Vector3 the view is about - centre shadows/LOD here), `G.cam.inside` (room id or null: hide roof/near walls of it).
 **Events** `G.bus.on(name,fn)` / `emit(name,data)`: `room {id,from}`, `mode`, `enterCar`, `leaveCar`, `horn`, `bump`, `interact {id}`, `activity:start|end {id,result}`, `money {delta,why}`, `minute {day,min}`.
 **Goal marker** story sets `G.goal = {text, at:{x,y,z}|null}`; PLAY draws path hint, UI the sentence.
-**Save** `G.save.get(key,default)`, `G.save.set(key,json)` (storage wrapped, falls back to memory).
+**Save** `G.save.get(key,default)`, `G.save.set(key,json)`, `flush()`, `clear()`; `src/play/store.js` picks the home once at start: app bridge `window.NewCityNative {storeGet,storeSet,storeDel}`, localStorage, the private database of a hosted page (`window.claude.use('db')` + `use('user')`, so the published page must declare `db` and `user`), else memory. `G.save.kind` 'app'|'local'|'page'|'visit'; with 'visit' the player is told once. Test: `node test/store.mjs`.
+**Picture budget** `src/play/perf.js`: `G.perf` probes the device (start level), changes pixels (`G.perf.res`) and level (`G.setQuality`) in both directions and remembers what was too much; `G.perf.pause(s)` before something heavy; long press on the clock (or `?perf`, Shift+P) shows the numbers. New shader programs belong into `prewarm()`. Tests: `node test/perf.mjs`, `node test/camera.mjs`, `node test/chase.mjs`; errands with real touches: `node test/errands.mjs shift|resume|walkshop|drive|furnish|shops|bus|fly`.
+**Camera and walls:** `G.cam.through` = 1 while the third-person camera glides past a wall or door frame; WORLD opens the view cone for that moment.
 
 ## LIFE - people, UI, audio, story (owner: city-life; `src/people src/life src/ui src/audio src/story`)
 Follows PLAY's boot (`createLife/createUI/createAudio/createStory(G)`) and heading convention (yaw a faces `(-sin a,0,-cos a)`).
