@@ -8,7 +8,7 @@ const NAME = { pasta: 'pasta', tomato: 'tomatoes', onion: 'an onion', eggs: 'egg
 export const STEPS = [
   // ------------------------------------------------------------------ day 1
   { id: 'arrive', day: 1, text: 'Lantern Square. This is your stop', sub: 'Tap the orange button to get off', icon: 'train', target: () => null, done: x => x.f.offTrain, async start(x) { await x.arrival(); } },
-  { id: 'sign', day: 1, text: 'Somebody is holding up a sign', sub: 'For you, by the look of it', icon: 'talk', target: () => ({ key: 'dancer', spot: 'st.square.s6' }), done: x => has(x, 'met.dancer') || x.f['been.apartment'], start: x => x.hint('walk'),
+  { id: 'sign', day: 1, text: 'Somebody is holding up a sign', sub: 'For you, by the look of it', icon: 'talk', target: () => ({ key: 'dancer', spot: 'st.square.s6' }), done: x => has(x, 'met.dancer') || x.f['been.apartment'], skip: x => x.hour > 10.8, start: x => x.hint('walk'),
     talk: { async dancer(x) {
       await x.say('dancer', 'Eleven! You’re the eleventh floor! I’ve been holding this upside down for ten minutes. Very forgiving number, eleven.', 'happy');
       const c = await x.pick('dancer', 'Barnaby sent me. He can’t leave his desk. The desk would worry.', { sign: 'It’s a lovely sign.', who: 'And you are?', twelve: 'I could have been twelve.' });
