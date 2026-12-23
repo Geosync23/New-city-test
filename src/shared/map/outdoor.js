@@ -1,8 +1,8 @@
 // Streets as graphs, parking, stops, railway, parks, trees and street furniture.
 import { ZEBRAS, X, Z, HALF, ROAD, KERB, SERP, CANAL, PEAK, BLOCK, BLOCKS, NS, EW, nsKind, ewHeight, nsHeight, lineEW, lineNS, serpX, serpHalf, groundAt, surfaceAt, armKind, drivable, locate } from './terrain.js';
-import { rng, yawTo, buildings } from './plan.js';
+import { rng, yawTo, buildings, courts } from './plan.js';
 
-export const O = { junctions: [], streets: [], lanes: [], parking: [], busStops: [], busLoop: [], sights: [], parks: [], poi: [], trees: [], props: [], paths: [], rail: null, roads: { nodes: [], edges: [] } };
+export const O = { junctions: [], streets: [], lanes: [], parking: [], busStops: [], busLoop: [], sights: [], parks: [], poi: [], trees: [], props: [], paths: [], rail: null, courts, roads: { nodes: [], edges: [] } };
 const LANE = 1.75, STOP = 9.6;
 const jid = (i, j) => `j${i}${j}`;
 const pt = (x, z) => ({ x, y: groundAt(x, z), z });
@@ -117,7 +117,18 @@ function parks() {
   for (const [k, x, z, y] of [['pallet_stack', 134, 104, 0], ['pallet_stack', 136.6, 104.4, 0.3], ['crates', 134.4, 100.8, 0.2], ['crates', 193.6, 86, 0], ['pallet_stack', 193.4, 90, 0.1], ['crates', 193.6, 93.4, 0.6], ['skip', 193, 100, 0], ['planter_tree', 189, 80.4, 0], ['planter_tree', 180.6, 80.4, 0], ['bikes', 186, 80.6, S]]) prop(k, x, z, y, k === 'bikes' || k === 'planter_tree' ? {} : { solid: 'box' }); tree(189, 80.4, { s: 0.6, tub: true }); tree(180.6, 80.4, { s: 0.6, tub: true }); for (const x of [150, 162, 174, 186]) tree(x, 109.3, { s: 0.7 });
   // Cooper's Steps: cafe tables on the landings
   for (let k = 1; k < 4; k++) { const z = -116 + 62 * k / 4 + 2.2; prop('planter_tree', -40, z, 0); tree(-40, z, { s: 0.8, tub: true }); if (k > 1) for (const s of [-1, 1]) { prop('cafe_set', -40 + s * 3, z, 0); sight('terrace', -40 + s * 3 - 0.8, z, E, { seat: 0.46 }); sight('terrace', -40 + s * 3 + 0.8, z, W, { seat: 0.46 }); } else { bench(-37, z, S); bench(-43, z, S); } }
-  // small court beside the flats
+  // yards behind the houses
+  const YARD = { // [kind, x, z, yaw, options], models are drawn by src/render/decor.js
+    chess: { s: [['chess', -1.2, -0.75, S], ['chess', -1.2, 0.75, N], ['chess', 1.2, -0.75, S], ['chess', 1.2, 0.75, N]], p: [['chess_table', -1.2, 0, 0, { solid: 'box' }], ['chess_table', 1.2, 0, 0, { solid: 'box' }]], b: [[0, -3.6, S], [-4.6, 0.6, E], [4.6, 0.6, W]] },
+    garden: { s: [['garden', -3, -1.4, N], ['garden', 1.4, -1.4, N], ['garden', 3, 1.7, N], ['garden', -3, 1.7, N]], p: [], b: [[-0.6, 4, N]] },
+    workshop: { s: [['garden', -1.2, -1.6, N, { say: 'Mending a chair' }], ['garden', 2.4, 1.9, N, { say: 'Sawing a plank' }]], p: [], b: [[-4.4, 3.2, E]] },
+    children: { s: [['swing', 1.6, 2.6, N], ['swing', -4.8, 0.4, E], ['listen', -1, 2.2, N]], p: [], b: [[5.4, 2.8, W], [-0.2, -4, S]] },
+    washing: { s: [['garden', 1.6, 1.5, N, { say: 'Hanging out the washing' }], ['garden', 3.6, 3.2, N, { say: 'Scrubbing shirts' }]], p: [], b: [[-5, 0, E]] },
+  };
+  for (const c of O.courts) { const Y = YARD[c.kind], [ax, az, dx, dz] = c.alley, at3 = (x, z) => [c.x + x, c.z + z];
+    c.y = groundAt(c.x, c.z); path([ax - dx * 1.6, az - dz * 1.6], [ax + dx * 2, az + dz * 2], [ax + dx * 17, az + dz * 17], [c.x - dx * 7.4, c.z - dz * 7.4 + (dx ? 4.4 : 0)], [c.x, c.z + 4.6], [c.x + dx * 6.4, c.z + 4.6]);
+    for (const [k, x, z, y, o] of Y.p) prop(k, ...at3(x, z), y, o); for (const [x, z, y] of Y.b) bench(...at3(x, z), y); for (const [k, x, z, y, o] of Y.s) sight(k, ...at3(x, z), y, { court: c.id, ...o });
+    prop('lamp', ...at3(-dx * 6.6, dx ? -4.4 : 5.6), 0, { old: true, park: true }); O.poi.push({ id: c.id, name: c.name[0] + c.name.slice(1).toLowerCase().replace(/ ./, m => m.toUpperCase()), x: c.x, y: c.y, z: c.z }); }
   O.poi.push({ id: 'lookout', name: 'Ridge Lookout', x: K.x, y: K.y, z: K.z + 5 }, { id: 'square', name: 'Lantern Square', x: -1, y: groundAt(-1, 78), z: 78 }, { id: 'steps', name: "Cooper's Steps", x: -40, y: groundAt(-40, -80), z: -80 }, { id: 'quay', name: 'Quayside', x: -84, y: CANAL.quay, z: 148 }, { id: 'terrace', name: 'Terrace Gardens', x: -92, y: 22, z: -78 }, { id: 'observatory', name: 'Old Observatory', x: -158, y: groundAt(-158, -160), z: -160 }, { id: 'palmhouse', name: 'Palm House', x: -1, y: groundAt(-1, 189), z: 189 }, { id: 'market', name: 'Square Market', x: 21.6, y: groundAt(21.6, 66), z: 66 });
   for (const b of buildings) if (b.enter) O.poi.push({ id: b.id, name: b.name, x: b.ox, y: b.y, z: b.oz });
 }

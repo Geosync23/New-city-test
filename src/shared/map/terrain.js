@@ -56,8 +56,14 @@ export function lineEW(j, x) {
   for (let i = 0; i < 6; i++) if (Math.abs(x - X[i]) <= HALF) return H[j][i];
   return ewHeight(j, idx(X, x), x);
 }
-export const serpX = z => { const t = (z + 116) / 62; return X[1] + 7.2 * Math.sin(t * Math.PI * 6) * smooth(Math.min(t, 1 - t) * 6); };
-export const serpHalf = z => { const s = (serpX(z + 0.3) - serpX(z - 0.3)) / 0.6; const t = Math.min(z + 116, -54 - z) / 8; return (3.5 + 2 * clamp(1 - t, 0, 1)) * Math.sqrt(1 + s * s); };
+/** Serpentine Hill: three wide bends made of arcs with 12 m radius, as a table over the 62 m between the junctions */
+const SERPT = (() => {
+  const R = 12, h = 3.95, a = Math.acos(1 - h / R), b = Math.acos(1 - h / (2 * R)), turns = [b, -b - a, 2 * a, -a - b, b], P = [[0, 0]]; let hd = 0, x = 0, z = 0; for (const t of turns) { const n = Math.ceil(Math.abs(t) * R / 0.05); for (let k = 0; k < n; k++) { hd += t / n; x += Math.sin(hd) * Math.abs(t) * R / n; z += Math.cos(hd) * Math.abs(t) * R / n; P.push([z, x]); } }
+  const len = z, T = new Float32Array(621); let k = 0; for (let i = 0; i <= 620; i++) { const q = i / 620 * len; while (k < P.length - 2 && P[k + 1][0] < q) k++; const [z0, x0] = P[k], [z1, x1] = P[k + 1]; T[i] = x0 + (x1 - x0) * Math.max(0, Math.min(1, (q - z0) / (z1 - z0))); }
+  const o = T.slice(); for (let i = 0; i <= 620; i++) { let u = 0, n = 0; for (let j = -12; j <= 12; j++) { const c = Math.max(0, Math.min(620, i + j)); u += o[c]; n++; } T[i] = u / n - x * (i / 620); } return T;
+})();
+export const serpX = z => { const u = clamp((z + 116) * 10, 0, 620), i = Math.min(619, u | 0); return X[1] + SERPT[i] + (SERPT[i + 1] - SERPT[i]) * (u - i); };
+export const serpHalf = z => { const s = (serpX(z + 0.3) - serpX(z - 0.3)) / 0.6, t = Math.min(z + 116, -54 - z) / 8; return (4.5 + clamp(1 - t, 0, 1)) * Math.sqrt(1 + s * s); };
 
 // blocks: inner rectangles between pavements
 export const BLOCKS = [];

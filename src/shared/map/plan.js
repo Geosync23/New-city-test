@@ -6,6 +6,9 @@ export const FACE = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
 export const yawTo = (dx, dz) => Math.atan2(-dx, -dz);
 export const buildings = [];
 export const reserved = [];
+/** passages between two houses of a row into the yard behind: [block, side, where along the street, theme, name on the arch] */
+export const ALLEYS = [['r3c3', 'W', 79.5, 'chess', 'LANTERN COURT'], ['r3c1', 'E', 82, 'washing', 'SOAP YARD'], ['r2c1', 'E', 3, 'garden', 'BEAN YARD'], ['r2c3', 'W', -3, 'workshop', 'CHISEL YARD'], ['r3c0', 'E', 80, 'children', 'MARBLE COURT']];
+export const courts = [];
 
 // local frame: lx to the right seen from the street, lz depth behind the facade
 export function toWorld(b, lx, lz) { const n = FACE[b.face]; return [b.ox + n[1] * lx - n[0] * lz, b.oz - n[0] * lx - n[1] * lz]; }
@@ -142,6 +145,15 @@ export function planCity() {
         }
       }
     }
+  }
+  // passages: two neighbours give up two metres each, so that no id and no order changes
+  for (const [id, face, m, kind, name] of ALLEYS) {
+    const k = BLOCK(id), row = buildings.filter(b => b.block === id && b.face === face), ns = face === 'N' || face === 'S', s0 = ns ? 'x0' : 'z0', s1 = ns ? 'x1' : 'z1'; let a = null, c = null, bd = 9;
+    for (const p of row) for (const q of row) if (p !== q && Math.abs(p[s1] - q[s0]) < 0.6 && Math.abs(p[s1] - m) < bd) { bd = Math.abs(p[s1] - m); a = p; c = q; } if (!a) continue;
+    const e = (a[s1] + c[s0]) / 2; a[s1] = e - 1.9; c[s0] = e + 1.9; for (const b of [a, c]) { b.w = b[s1] - b[s0]; b[ns ? 'ox' : 'oz'] = (b[s0] + b[s1]) / 2; b.x = (b.x0 + b.x1) / 2; b.z = (b.z0 + b.z1) / 2; b.y = pave(face, face === 'E' ? k.i1 : k.i0, face === 'S' ? k.r + 1 : k.r, b.ox, b.oz); }
+    const n = FACE[face], x = ns ? e : face === 'E' ? k.x1 : k.x0, z = ns ? (face === 'S' ? k.z1 : k.z0) : e, mx = (k.x0 + k.x1) / 2, mz = ns ? (k.z0 + k.z1) / 2 : e, depth = a.d + 2;
+    k.zones.push(ns ? { x0: e - 1.9, x1: e + 1.9, z0: Math.min(z, z - n[1] * depth), z1: Math.max(z, z - n[1] * depth), surf: 'path' } : { x0: Math.min(x, x - n[0] * depth), x1: Math.max(x, x - n[0] * depth), z0: e - 1.9, z1: e + 1.9, surf: 'path' }, { x0: mx - 7, x1: mx + 7, z0: mz - 5, z1: mz + 5, surf: 'path' });
+    courts.push({ id: 'court.' + kind, block: id, kind, name, x: mx, z: mz, alley: [x, z, -n[0], -n[1]] });
   }
   // ground under enterable houses stays below their floors
   for (const b of buildings) { const k = BLOCKS.find(k => b.x > k.x0 && b.x < k.x1 && b.z > k.z0 && b.z < k.z1); if (b.enter && k && !b.open) k.zones.push({ x0: b.x0 + 0.1, x1: b.x1 - 0.1, z0: b.z0 + 0.1, z1: b.z1 - 0.1, y: b.y - (b.id === 'theatre' ? 4 : 0.3), surf: 'floor' }); }

@@ -17,8 +17,8 @@ export { patchMaterial };
 // k: reach of small and large things, hi: detailed houses, tree/car: close models, r: sharp shadows around the view
 const Q = [
   { hi: 34, k: 0.8, tree: 13, car: 14, sh: 1024, st: 1024, r: 30, far: 1536, post: 'low', every: 9 },
-  { hi: 52, k: 1.1, tree: 22, car: 21, sh: 1024, st: 1536, r: 40, far: 2048, post: 'mid', every: 7 },
-  { hi: 90, k: 1.7, tree: 38, car: 36, sh: 2048, st: 2048, r: 46, far: 2048, post: 'high', every: 5 },
+  { hi: 78, k: 1.4, tree: 30, car: 30, sh: 1024, st: 1536, r: 40, far: 2048, post: 'mid', every: 7 },
+  { hi: 104, k: 1.9, tree: 38, car: 36, sh: 2048, st: 2048, r: 46, far: 2048, post: 'high', every: 5 },
 ];
 const optional = async (path, f) => { try { return f(await import(path)); } catch (e) { console.error('render part', path, e); return null; } };
 const depthMat = inst => new THREE.ShaderMaterial({ colorWrite: false, side: THREE.DoubleSide, defines: inst ? { INST: 1 } : {}, vertexShader: `#ifdef INST
@@ -49,7 +49,7 @@ export async function createWorld(G) {
   { const b = new Builder(), o = { cast: 0, far: 38, scaled: 1 }; Tw.plates(b, () => take(b, o)); take(b, o); }
   for (const h of MAP.buildings) { if (h.kind !== 'landmark' && h.id !== 'markethall' && !(h.enter && !h.open)) continue; const near = new Builder(), far = coarse(new Builder(), 0.3); if (h.enter) { Tw.special(near, h.id); Tw.special(far, h.id); } else { Tw.landmark(near, h); Tw.landmark(far, h); } take(near, { hi: h.index, own: h.id, cast: 2 }); take(far, { lo: h.index, own: h.id, cast: 1 }); } await breathe(0.65, 'Planting trees');
   const trees = createTrees(scene), parts = [], horizon = new Horizon(), view = new View(), ctx = { G, scene, mega, movers, mat, matMega: matCut, sky, townMap, MAP, U };
-  for (const [p, f] of [['./scenery.js', m => m.createScenery(ctx)], ['./props.js', m => m.createProps(ctx)], ['./interior.js', m => m.createInteriors(ctx)], ['./dynamic.js', m => m.createDynamic(ctx)], ['./vehicles.js', m => m.createVehicles(ctx)], ['./stage.js', m => m.createStage(ctx)], ['./ambient.js', m => m.createAmbient(ctx)]]) { const r = await optional(p, f); if (r) parts.push(r); await breathe(0.7, 'Setting the tables'); }
+  for (const [p, f] of [['./scenery.js', m => m.createScenery(ctx)], ['./props.js', m => m.createProps(ctx)], ['./interior.js', m => m.createInteriors(ctx)], ['./decor.js', m => m.createDecor(ctx)], ['./dynamic.js', m => m.createDynamic(ctx)], ['./vehicles.js', m => m.createVehicles(ctx)], ['./stage.js', m => m.createStage(ctx)], ['./ambient.js', m => m.createAmbient(ctx)]]) { const r = await optional(p, f); if (r) parts.push(r); await breathe(0.7, 'Setting the tables'); }
   mega.build(); const main = mega.view(matCut); scene.add(main);
   // the same pieces once more for the two fixed shadow maps
   const dA = depthMat(false), dI = depthMat(true), nearScene = new THREE.Scene(), farScene = new THREE.Scene(), nearSel = mega.view(dA), farSel = mega.view(dA), treeSh = trees.shadowMeshes(dI); for (const q of [nearScene, farScene]) q.matrixAutoUpdate = false; nearScene.add(nearSel, ...treeSh); farScene.add(farSel); for (const m of movers) { m.shadow = m.mov.view(dA); nearScene.add(m.shadow); }
@@ -61,15 +61,26 @@ export async function createWorld(G) {
   function roomSeen(p, c, iso) { const r = cutRoom; if (p.inner !== own) return !own && boxD(p, c.x, c.y, c.z) < 17 * q.k + 6 && p.inner !== 'depot'; if (!p.room && !p.shaft) return true; if (p.shaft) return !iso; const m = p.room; if (own === 'apartment' && r && (m.y1 < r.y0 - 1 || m.y0 > r.y1 + 1)) return false; if (iso) return true; if (m === r || own !== 'theatre') return true; if (m.id === 'theatre' && r && /hall|stage|bar|cloak|box/.test(r.id)) return true; if (r?.id === 'theatre' && /bar|cloak|box|hall/.test(m.id)) return true; const pair = r ? r.id + '|' + m.id : ''; if (/hall\|theatre\.stage|stage\|theatre\.hall|stage\|theatre\.dock|dock\|theatre\.stage/.test(pair)) return true; return boxD(p, c.x, c.y, c.z) < 5; }
   /** does something small (lamp, awning, stall) stand between the camera and the view point? then the fading material is needed */
   function blocked(a, b) { const m = 0.55, dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z; for (const p of mega.parts) { if (!p.scaled && p.hi === undefined || p.inner) continue; if (p.hi !== undefined) { if (!isHi[p.hi]) continue; if (boxD(p, a.x, a.y, a.z) < 1.2) return true; continue; } let t0 = 0, t1 = 1, ok = true; for (const [o, d, l, h] of [[a.x, dx, p.x0, p.x1], [a.y, dy, p.y0, p.y1], [a.z, dz, p.z0, p.z1]]) { if (Math.abs(d) < 1e-6) { if (o < l - m || o > h + m) { ok = false; break; } continue; } let u = (l - m - o) / d, v = (h + m - o) / d; if (u > v) [u, v] = [v, u]; t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) { ok = false; break; } } if (ok) return true; } for (const m of movers) for (const p of m.mov.parts) if (p.door && p.on && boxD(p, a.x, a.y, a.z) < 1.7) return true; return false; }
-  function fixedShadows() { // called when the sun or the view has moved on
-    const f = focus, r = q.r, hi2 = 24 * 24; trees.shadowSelect(f.x, f.z, (r * 1.5) ** 2); const nv = new View(); shAt.copy(f); const nc = sky.nearCam; nc.left = nc.bottom = -r; nc.right = nc.top = r; nc.updateProjectionMatrix(); nc.position.copy(f).addScaledVector(U.uSunDir.value, 200); nc.lookAt(f); nc.updateMatrixWorld(); nc.matrixWorldInverse.copy(nc.matrixWorld).invert(); nv.set(nc);
-    let t = mega.select(nearSel, p => { if (!p.cast || p.cast === 3 || !nv.box(p)) return false; if (p.inner) return p.inner === own; const d2 = (Math.max(p.x0 - f.x, f.x - p.x1, 0)) ** 2 + (Math.max(p.z0 - f.z, f.z - p.z1, 0)) ** 2; return p.hi !== undefined ? d2 < hi2 : p.lo !== undefined ? d2 >= hi2 : true; }); for (const m of movers) t += m.mov.select(m.shadow, p => p.on && p.door && boxD(p, f.x, f.y, f.z) < 25);
-    for (const m of treeSh) t += m.geometry.index.count / 3 * m.geometry.instanceCount; sky.fixed(nearScene, f, r, q.st); shStat.tris = t; shStat.n++;
+  // ---- fixed shadows as a queue of small jobs, a few ten thousand triangles per frame
+  const jobs = [], CH = 30000; let nearBusy = false;
+  const slices = (m, sc, map) => { const A = m._multiDrawStarts, B = m._multiDrawCounts, n = m._multiDrawCount, out = []; let i0 = 0, t = 0; for (let i = 0; i < n; i++) { t += B[i] / 3; if (t > CH || i === n - 1) { const a = i0, b = i + 1; out.push({ t, f: () => { only(sc, m); m._multiDrawStarts = A.subarray(a, b); m._multiDrawCounts = B.subarray(a, b); m._multiDrawCount = b - a; m.visible = true; map.draw(sc); m._multiDrawStarts = A; m._multiDrawCounts = B; } }); i0 = b; t = 0; } } return out; };
+  const only = (sc, m) => { for (const c of sc.children) c.visible = c === m; };
+  function nearJobs() {
+    const f = focus, r = q.r, hi2 = 26 * 26, map = sky.nearMap, nc = map.cam; trees.shadowSelect(f.x, f.z, (r * 1.5) ** 2); shAt.copy(f); nc.left = nc.bottom = -r; nc.right = nc.top = r; nc.position.copy(f).addScaledVector(U.uSunDir.value, 200); nc.lookAt(f); map.begin(q.st); const nv = new View().set(nc), me = own; nearBusy = true;
+    let t = mega.select(nearSel, p => { if (!p.cast || p.cast === 3 || !nv.box(p)) return false; if (p.inner) return p.inner === me; const d2 = (Math.max(p.x0 - f.x, f.x - p.x1, 0)) ** 2 + (Math.max(p.z0 - f.z, f.z - p.z1, 0)) ** 2; return p.hi !== undefined ? d2 < hi2 : p.lo !== undefined ? d2 >= hi2 : true; });
+    for (const m of movers) t += m.mov.select(m.shadow, p => p.on && p.door && boxD(p, f.x, f.y, f.z) < 25); jobs.push(...slices(nearSel, nearScene, map)); for (const m of movers) jobs.push(...slices(m.shadow, nearScene, map));
+    let set = [], n = 0; const flush = () => { if (!set.length) return; const L = set; jobs.push({ t: n, f: () => { only(nearScene, null); for (const m of L) m.visible = true; map.draw(nearScene); } }); set = []; n = 0; }; for (const m of treeSh) { const c = m.geometry.index.count / 3 * m.geometry.instanceCount; if (!c) continue; if (n + c > CH) flush(); set.push(m); n += c; t += c; } flush(); jobs.push({ t: 0, f: () => { map.end(); nearBusy = false; } }); shStat.tris = t; shStat.n++;
   }
-  function sunPass(hour) { sky.hour(hour, true); mega.select(farSel, p => (p.cast === 1 || p.cast === 3) && p.hi === undefined && !p.inner); if (!farScene.userData.trees) { farScene.userData.trees = true; } sky.far(farScene, q.far); fixedShadows(); }
+  function sunJobs(hour) { sky.hour(hour, true); const map = sky.farMap, c = map.cam; c.position.copy(U.uSunDir.value).multiplyScalar(560); c.position.y += 15; c.lookAt(0, 15, 0); map.begin(q.far); mega.select(farSel, p => (p.cast === 1 || p.cast === 3) && p.hi === undefined && !p.inner); jobs.push(...slices(farSel, farScene, map), { t: 0, f: () => map.end() }); nearJobs(); }
+  function runJobs(all) { let t = 0; while (jobs.length && (all || t < CH * 0.6)) { const j = jobs.shift(); j.f(); t += j.t; } }
+  function shadows(hour) {
+    const d2 = (focus.x - shAt.x) ** 2 + (focus.z - shAt.z) ** 2 + (focus.y - shAt.y) ** 2, lost = d2 > (q.r * 0.9) ** 2; if (lost) { jobs.length = 0; nearBusy = false; sunJobs(hour); sunT = q.every; runJobs(true); return; }
+    if (!jobs.length) { if (sunT <= 0) { sunJobs(hour); sunT = q.every; } else if (nearDirty || d2 > (q.r * 0.26) ** 2) { nearDirty = false; nearJobs(); } } runJobs(false);
+  }
+  let nearDirty = false;
   const W = {
     parts: {}, townMap, sky, post, mega, horizon, patch: patchMaterial, setLit: townMap.setLit, lit: townMap.setLit, U, mat,
-    setQuality(n) { q = Q[n] || Q[2]; q.view = view; post.setTier(q.post); sunT = 0; },
+    setQuality(n) { q = Q[n] || Q[2]; q.view = view; post.setTier(q.post); jobs.length = 0; nearBusy = false; shAt.set(1e9, 0, 0); },
     resize(w, h, dpr) { renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); post.resize(Math.round(w * dpr), Math.round(h * dpr)); },
     /** true when a thing of radius r and height h at x,y,z can be on screen (view and houses considered) */
     sees: (x, y, z, r = 1, h = 2) => view.sphere(x, y + h / 2, z, r + h / 2) && horizon.point(x, y, z, r, h),
@@ -80,14 +91,14 @@ export async function createWorld(G) {
       const cam = G.cam || {}, room = cam.inside ? MAP.rooms.find(r => r.id === cam.inside) : null, inRoom = room && !room.open ? room : null, iso = cam.mode === 'iso' && G.player?.state !== 'drive' && !cam.shots?.length;
       if (inRoom) { cutRoom = inRoom; const h = MAP.B(inRoom.b), high = inRoom.y1 - inRoom.y0; U.uCutR.value.set(h.x0 - 1.8, h.z0 - 1.8, h.x1 + 1.8, h.z1 + 2.6); const fy = Math.floor((focus.y - 1.2 - inRoom.y0) / 4) * 4; U.uCutY.value.x = inRoom.y0 + Math.max(0, high > 6 ? fy : 0); U.uCutY.value.y = Math.min(inRoom.y1 - 0.06, inRoom.y0 + Math.max(0, high > 6 ? fy : 0) + (high > 6 ? 8.5 : 2.75)); U.uCutY.value.w = 1.05; }
       if (inRoom) { const R = inRoom, w = R.x1 - R.x0, d = R.z1 - R.z0, H = R.y1 - R.y0; U.uRmB.value.set(R.x1, R.y1, R.z1, 1); if (H < 5.2) { U.uRmA.value.set(R.x0, R.y0, R.z0, 5.5); U.uRmC.value.set(Math.max(1, Math.round(w / 4.5)), Math.max(1, Math.round(d / 4.5)), R.y1 - 0.7, 0.95); } else if (H < 8.2) { U.uRmA.value.set(R.x0, R.y0, R.z0, 16); U.uRmC.value.set(Math.max(1, Math.round(w / 6.6)), Math.max(1, Math.round(d / 5.6)), R.y1 - 2, 0.95); } else { U.uRmA.value.set(R.x0, R.y0, R.z0, 95); U.uRmC.value.set(1, 1, R.y1 - 4.2, 1.25); } } else U.uRmB.value.w = 0;
-      const o0 = own; own = inRoom ? inRoom.b : null; if (own !== o0) sunT = Math.min(sunT, 0.05); sealed = !!(inRoom && !iso && closed.has(inRoom.id));
+      const o0 = own; own = inRoom ? inRoom.b : null; if (own !== o0) nearDirty = true; sealed = !!(inRoom && !iso && closed.has(inRoom.id));
       const want = inRoom && iso ? 1 : 0; cutK += Math.sign(want - cutK) * Math.min(Math.abs(want - cutK), dt * 4); U.uCutY.value.z = cutK * 1.02; U.uPivot.value.copy(focus);
       const thru = !iso && G.cam?.through ? 1 : 0, cone = iso || thru ? 1 : 0; coneK += Math.sign(cone - coneK) * Math.min(Math.abs(cone - coneK), dt * (iso ? 3 : thru ? 30 : 6)); U.uCone.value = coneK;
       W.cut = cutK; W.cutRoom = cutRoom; for (const p of parts) p.update?.(dt, focus, q);
     },
     render() {
       camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); renderer.info.reset(); const c = camera.position, f = focus, iso = G.cam?.mode === 'iso', inside = !!G.cam?.inside; v.set(c.x - f.x, 0, c.z - f.z).normalize(); U.uCamH.value.set(v.x, v.z);
-      if (sunT <= 0) { sunPass(W.hour ?? 10); sunT = q.every; } else if ((f.x - shAt.x) ** 2 + (f.z - shAt.z) ** 2 + (f.y - shAt.y) ** 2 > (q.r * 0.3) ** 2) fixedShadows();
+      shadows(W.hour ?? 10);
       const st = renderer.info.render.triangles, sc = renderer.info.render.calls, zoom = q.zoom = Math.tan(camera.fov * Math.PI / 360) / 0.4663, dist = c.distanceTo(f), t0 = performance.now(); view.set(camera);
       if (cutK > 0.01 || coneK > 0.01) horizon.on = false; else horizon.build(c.x, c.y, c.z, occluders);
       const K = q.k, need = cutK > 0.001 || coneK > 0.001 || blocked(c, f); if (need !== cutting) { cutting = need; main.material = need ? matCut : matPlain; for (const m of movers) m.mesh.material = main.material; }
@@ -113,6 +124,6 @@ export async function createWorld(G) {
   /** bytes on the graphics card: buffers, textures, render targets */
   W.memory = () => { let b = mega.bytes; for (const m of movers) b += m.mov.bytes; const seen = new Set(); scene.traverse(o => { const g = o.geometry; if (!g || seen.has(g) || g === mega.g) return; seen.add(g); for (const k in g.attributes) { const a = g.attributes[k]; if (!seen.has(a)) { seen.add(a); b += a.count * a.itemSize * (a.array?.BYTES_PER_ELEMENT || 4); } } if (g.index && !seen.has(g.index)) { seen.add(g.index); b += g.index.count * 4; } }); const px = (w, h, B) => w * h * B; let t = px(704, 704, 8) + 3 * px(256, 256, 4) * 1.33 + px(q.far, q.far, 4) + px(q.st, q.st, 4) + px(q.sh, q.sh, 4) * 2; return { buffersMB: +(b / 1048576).toFixed(1), texturesMB: +(t / 1048576).toFixed(1), screenMB: +(post.bytes() / 1048576).toFixed(1) }; };
   // draw both material sets once behind the loading screen, so that nothing stutters later
-  try { await breathe(0.75, 'Polishing the windows'); const p0 = camera.position.clone(), q0 = camera.quaternion.clone(), f0 = focus.clone(); post.resize(64, 64); camera.position.set(30, 40, 75); camera.lookAt(0, 8, 10); W.hour = 10; focus.set(0, 8, 20); U.uFocus.value.copy(focus); for (const k of [1, 0]) { coneK = k; W.render(); await breathe(0.77, 'Polishing the windows'); } camera.position.copy(p0); camera.quaternion.copy(q0); focus.copy(f0); sunT = 0; } catch (e) { console.error('warm-up', e); }
+  try { await breathe(0.75, 'Polishing the windows'); const p0 = camera.position.clone(), q0 = camera.quaternion.clone(), f0 = focus.clone(); post.resize(64, 64); camera.position.set(30, 40, 75); camera.lookAt(0, 8, 10); W.hour = 10; focus.set(0, 8, 20); U.uFocus.value.copy(focus); for (const k of [1, 0]) { coneK = k; W.render(); await breathe(0.77, 'Polishing the windows'); } camera.position.copy(p0); camera.quaternion.copy(q0); focus.copy(f0); shAt.set(1e9, 0, 0); } catch (e) { console.error('warm-up', e); }
   return W;
 }
