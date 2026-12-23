@@ -51,7 +51,7 @@ export function createWalker() {
         if (hold) return false; const p = pts[i]; if (p.lift && Math.abs(p.y - b.y) > 1 && this.onLift) { hold = true; const q = pts; this.onLift(p, ok => { if (pts !== q) return; hold = false; if (ok) { i++; t = 0; lastD = 1e9; if (i >= pts.length) finish(true); } else finish(false); }); return false; }
         const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz), last = i === pts.length - 1; const next = () => { i++; t = 0; lastD = 1e9; };
         if (d < (last ? 0.16 : run ? 0.55 : 0.35)) { if (last) return finish(true); next(); continue; }
-        if (d < lastD - 0.02) { lastD = d; t = 0; } else if ((t += dt) > 0.9) { if (last) return finish(d < 1.3); next(); continue; }
+        if (d < lastD - 0.02) { lastD = d; t = 0; } else if ((t += dt) > 0.9) { if (last) return finish(d < 1.7); next(); continue; }
         const slow = last ? clamp(d / (run ? 1.3 : 0.6), 0.22, 1) : 1; out.x = dx / d * slow; out.z = dz / d * slow; out.run = run; return true;
       }
       return false;

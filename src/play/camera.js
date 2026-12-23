@@ -23,7 +23,7 @@ export function createCam(G) {
     get moveYaw() { return c.mode === 'iso' && !c.shots.length ? c.isoYaw : c.shots.length || c.view ? Math.atan2(-(look.x - eye.x), -(look.z - eye.z)) : c.yaw; },
     update,
   };
-  const from = { eye: new V(), q: new THREE.Quaternion(), fov: 50, T: 0.7 }, q1 = new THREE.Quaternion(), M = new THREE.Matrix4(), up = new V(0, 1, 0); let first = true, chaseYaw = 0, t = 0;
+  const from = { eye: new V(), q: new THREE.Quaternion(), fov: 50, T: 0.7 }, q1 = new THREE.Quaternion(), M = new THREE.Matrix4(), up = new V(0, 1, 0); const clr = { a: null, b: null, r: 0.55 }; let first = true, chaseYaw = 0, t = 0;
   const vfov = h => { const a = camera.aspect; return a >= 1 ? h : clamp(2 * Math.atan(Math.tan(h * Math.PI / 360) * Math.min(1.75, 0.95 / a)) * 180 / Math.PI, h, 74); };
   function clip(px, py, pz) { // spring arm: shorten quickly, recover slowly
     const r = G.space ? G.space.ray(focus.x, focus.y, focus.z, px, py, pz, 0.16) : 1; return r;
@@ -39,7 +39,7 @@ export function createCam(G) {
       const port = camera.aspect < 1, long = b.K.L, D = (port ? 6.4 : 5.6) + long * 0.32 + sp * 0.055, a = chaseYaw + c.orbit.yaw, pi = c.orbit.pitch + 0.07 - b.gPitch * 0.35, H = b.K.h + 0.25; spring(Y, b.y, 15, 0.85, dt);
       const lead = clamp(sp * 0.10, 0, 1.8); focus.set(b.x - Math.sin(b.yaw) * lead, Y.x + H, b.z - Math.cos(b.yaw) * lead); eye.set(focus.x + Math.sin(a) * Math.cos(pi) * D, focus.y + Math.sin(pi) * D + 0.55, focus.z + Math.cos(a) * Math.cos(pi) * D);
       const g = G.space?.under(eye.x, eye.z, eye.y + 3, 3).y ?? -99; if (eye.y < g + 0.9) eye.y = g + 0.9; const k = clip(eye.x, eye.y, eye.z); if (k < 1) eye.lerpVectors(focus, eye, Math.max(0.25, k * 0.97));
-      look.copy(focus); look.y += 0.35; fov = lerp(54, 69, clamp(sp / 21)) + (b.kick || 0) * 6; c.bank = damp(c.bank, clamp(b.yawRate * sp * 0.0022, -0.05, 0.05), 6, dt); c.yaw = b.yaw;
+      look.copy(focus); look.y += port ? 0.35 : -0.35; fov = lerp(54, 69, clamp(sp / 21)) + (b.kick || 0) * 6; c.bank = damp(c.bank, clamp(b.yawRate * sp * 0.0022, -0.05, 0.05), 6, dt); c.yaw = b.yaw;
     } else if (ride && p.rideView) {
       const v = p.rideView(); if (c.orbit.t > 6) c.orbit.yaw = dampAngle(c.orbit.yaw, 0, 0.8, dt); const a = (v.yaw || 0) + c.orbit.yaw, pi = c.orbit.pitch, D = v.dist || 11; focus.set(v.x, v.y + (v.h || 2), v.z); eye.set(focus.x + Math.sin(a) * Math.cos(pi) * D, focus.y + Math.sin(pi) * D, focus.z + Math.cos(a) * Math.cos(pi) * D); if (v.eye) { eye.set(v.x, v.y + v.h, v.z); focus.set(eye.x - Math.sin(a) * 4, eye.y - Math.sin(pi - 0.2) * 4, eye.z - Math.cos(a) * 4); } const k = v.eye ? 1 : clip(eye.x, eye.y, eye.z); if (k < 1) eye.lerpVectors(focus, eye, Math.max(0.3, k * 0.95)); look.copy(focus); fov = v.eye ? 62 : 56;
     } else if (c.mode === 'iso') {
@@ -60,7 +60,7 @@ export function createCam(G) {
     if (c.blendT < 1) { c.blendT = Math.min(1, c.blendT + dt / from.T); const s = c.blendT, e = s * s * s * (s * (6 * s - 15) + 10); camera.position.lerpVectors(from.eye, eye, e); camera.quaternion.slerpQuaternions(from.q, q1, e); camera.fov = lerp(from.fov, fov, e); }
     else { camera.position.copy(eye); camera.quaternion.copy(q1); camera.fov = first ? fov : damp(camera.fov, fov, 7, dt); }
     if (c.shakeA > 0.002) { const s = c.shakeA * c.shakeA; camera.position.x += Math.sin(t * 61) * 0.09 * s; camera.position.y += Math.sin(t * 77 + 1) * 0.11 * s; camera.rotateZ(Math.sin(t * 53) * 0.018 * s); c.shakeA = damp(c.shakeA, 0, 5.5, dt); } if (Math.abs(c.bank) > 1e-4) camera.rotateZ(c.bank);
-    camera.updateProjectionMatrix(); camera.updateMatrixWorld(); first = false; c.eye = camera.position;
+    G.viewClear = c.view || shot && !shot.crowd ? (clr.a = camera.position, clr.b = look, clr) : null; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); first = false; c.eye = camera.position;
   }
   return c;
 }
