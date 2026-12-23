@@ -52,3 +52,40 @@ UI reads every frame: `G.player.money, G.player.needs{food,energy,hygiene,fun,so
 **Story** `src/story/index.js` + pure `src/story/script.js` (tested in node). It listens to the bus and only to the bus: `room{id}`, `interact{id}`, `activity:end{id,result}`, `enterCar`, `money`, `minute`, plus these when they happen: `talk{key}` `buy{shop,items,total}` `eat{dish}` `sleep` `wake{day}` `shift{state:'start'|'loaded'|'done'}` `deliver{n,left,stars,tip}` `wear{id}` `placed{item}` `ride{kind}`. Order never matters, everything is remembered.
 Places used: `apartment flat grocery depot cafe clothes furniture gym theatre lookout`. Spots used (`map.spots` ids): `flat.stove flat.bed flat.fridge flat.window flat.sofa flat.shower lobby.desk lobby.mail lobby.lift depot.board depot.van theatre.fly theatre.spot theatre.seat theatre.foyer grocery.basket grocery.till lookout.bench`.
 The story asks the sim: `G.sim.send?.({type:'invite', key, place, hour})` so a friend really travels there.
+
+## SIM - people, goods, traffic, theatre, economy (owner: city-sim; `src/sim`)
+The sim is the only truth. 10 Hz in a worker (blob or main-thread fallback); the host interpolates so everything below is smooth every frame. 1 real second = 1 game minute at rate 1. Yaw convention as PLAY's (yaw a faces `(-sin a,0,-cos a)`). `place`: 0 = outdoors, `1+i` = inside `map.buildings[i]`.
+```js
+import {createSim} from './sim/host.js';  import {PRODUCTS,PROD,VEH,VF,PS,P_,VS,V_,KS,K_} from './sim/const.js'   // const.js documents the rows
+const sim=createSim(G);        // starts from G.save.get('sim') if present
+await sim.ready;               // sim.info is filled
+sim.update(dt);                // once per frame: sends G.player / G.car pose, interpolates, writes G.clock.day/min and G.player.money/needs/bag
+await sim.cmd('name',{...})    // {ok:true,...} | {ok:false,why:'a sentence for the player'}
+await sim.ask('name',{...})    // read-only query
+sim.send({type:'invite',...})  // same as cmd, no answer
+```
+**Live rows** (Float32Array, index = entity id, never reordered)
+- `sim.people`, stride `PS`=12: `x y z yaw speed anim prop seat visible place floor veh`. `visible` 0 = do not draw (behind a closed door, out of town). `veh` = vehicle index they sit in, else -1 (pose is already at the seat). `sim.nPeople`.
+- `sim.vehicles`, stride `VS`=12: `x y z yaw pitch speed steer kind flags colour load driver`; origin on the ground between the axles, every train carriage is one row. `flags` = `VF` bits. Rows with flag PLAYER are posed by PLAY. `sim.nVehicles`.
+- `sim.parcels`, stride `KS`=8: `x y z yaw id size where fragile`, `id`=-1 empty slot. `sim.nParcels`.
+- `sim.lifts[i]`: `{id,y,door 0-1,floor,target}` cab floor height; indices as `map.lifts`.
+
+**Live objects** (about 4x per second)
+- `sim.player`: `{money,needs{food,energy,hygiene,fun,social,fitness 0..1},bag:[{item,n}],basket:[{item,n}],furniture:[{id,item,placed,x,y,z,rot}],orders:[{id,item,state,eta}],job:{on,van,parcels:[id],done,left,rating,earned},carrying:parcelId|-1,friends:[{id,level 0..1}],ticket}`
+- `sim.stock[spotId]` `{item,n,cap}` for shelves, racks, pallets. `sim.lamps[roadNode]` 0 EW green, 1 EW amber, 2 all red, 3 NS green, 4 NS amber. `sim.lit[buildingIndex]` 0..1 share of lit windows. `sim.open[buildingIndex]` bool.
+- `sim.theatre`: `{phase:'day'|'doors'|'seating'|'show'|'interval'|'applause'|'exit'|'night',act,scene,cue,cueT,curtain 0 closed..1 open,flies[8] 0 in the loft..1 on stage,trap,house 0..1 auditorium light,wash[r,g,b],applause 0..1,spot{x,y,z},setWork 0..1,sold,seated}`
+- `sim.trains` `[{station,dir,min}]`, `sim.buses` `[{stop,min}]`.
+
+`sim.info` = `{people:[{id,key?,name,age,sex,role,seed,home,flat,job}], vehicles:[{id,kind,owner}], byKey:{concierge:id,...}, playerCar}`
+
+**Queries**: `person{id|key}` -> `{id,name,age,job,home,doing,why,next,mood,needs,money,ties:[{id,name,kind}],memory:[text],line}`; `parcel{id}` -> `{id,item,to,name,address,weight,size,fragile,state,door:{x,y,z}}`; `parcels{}`; `near{x,z,r}`; `place{b}` -> who is in, till, stock; `path{from:{x,y,z,place},to:{x,y,z,place}|{spot}|{person}}` -> `{pts:[[x,y,z]..],len}`; `log{n}` news; `ledger{}`; `stats{}`.
+
+**Commands** (player actions; the sim checks distance generously)
+`rate{v}` - `sleep{until:min}` (runs fast, event `wake`) - `talk{id|key,tone:'warm'|'joke'|'ask'|'gift',item?}` -> `{line,feeling,level}`, person stops and faces you; `talkEnd{id}` - `invite{id|key,place:spotId|building kind,hour}` they travel there and wait - `release{id|key}` -
+`take{spot,item?,n}` shelf to basket, `putBack{item,n}`, `checkout{b}` real cashier - `buy{b,item,n}` counter sale (cafe food, `ticket` at the theatre) - `order{item,qty}` becomes a real parcel -
+`use{what:'cook'|'eat'|'shower'|'nap'|'gym'|'sofa'|'music'|'view',quality 0..1,item?,items?}` - `place{id,x,y,z,rot}` / `unplace{id}` furniture -
+`cab{x?,z?}` drives to you, event `cabHere{veh}`; `ride{veh,to:{x,z}}` - `enterVeh{veh,seat?}` / `exitVeh{}` -> `{x,y,z}` (own car, van, cab, bus or train while doors are open) -
+`shift{on}` -> `{van,parcels}`; `pick{id}` / `drop{to:'van'|'floor',x,y,z}`; `deliver{id,person?}` -> `{stars,tip,line}`; `knock{b}` -> the recipient really comes, or `{ok:false,why,neighbour}` -
+`lift{id,floor}` - `fly{line,to}` `spot{x,z}` helping backstage, event `cueScore`.
+
+**Bus events** (`G.bus`, all prefixed `sim:`): `wake cabHere parcelReady parcelDelivered orderShipped knock message{from,text} hello{id} honk trainArrive trainLeave busArrive showStart cue applause showEnd shopOpen shopClose needLow paid cueScore news{text}`
