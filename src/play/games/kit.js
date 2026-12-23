@@ -71,3 +71,6 @@ export { THREE, clamp, damp, spring };
 
 /** which side of a stage has more room for the camera: 1 or -1 */
 export function side(G, S, at, dir, D) { let b = 1, bk = -1; for (const s of [1, -1]) { const a = S.w(...at), d = S.dir(dir[0] * s, dir[1], dir[2]).normalize(), k = G.space.ray(a.x, a.y, a.z, a.x + d.x * D, a.y + d.y * D, a.z + d.z * D, 0.15); if (k > bk + 0.02) { bk = k; b = s; } } return b; }
+
+/** gestures for hint(): plain descriptions of what a finger would do */
+export const H = { tap: (x, y) => ({ gesture: 'tap', from: [x, y], to: [x, y], ms: 40 }), drag: (a, b, ms = 400) => ({ gesture: 'drag', from: a, to: b, ms }), swipe: (a, b, ms = 130) => ({ gesture: 'swipe', from: a, to: b, ms }), hold: (x, y, ms) => ({ gesture: 'hold', from: [x, y], to: [x, y], ms }), button: b => { if (!b || b.disabled || !b.isConnected) return null; const r = b.getBoundingClientRect(); return H.tap(r.left + r.width / 2, r.top + r.height / 2); } };

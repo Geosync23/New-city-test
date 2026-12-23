@@ -1,5 +1,5 @@
 // Piano for the rehearsal: four lanes, a small waltz of our own, and the dancers keep your time.
-import { fit, stage, side, clamp, damp } from './kit.js';
+import { fit, stage, side, clamp, damp, H as Hn } from './kit.js';
 const hz = m => 440 * 2 ** ((m - 69) / 12);
 // [beat, midi, length in beats]; 3/4, C major with a turn to A minor
 const TUNE = [[0, 67, 1], [1, 72, 1], [2, 76, 1], [3, 74, 2], [5, 72, 1], [6, 71, 1], [7, 74, 1], [8, 67, 1], [9, 72, 3], [12, 69, 1], [13, 72, 1], [14, 76, 1], [15, 77, 2], [17, 76, 1], [18, 74, 1], [19, 76, .5], [19.5, 74, .5], [20, 71, 1], [21, 72, 3], [24, 76, 1], [25, 79, 1], [26, 76, 1], [27, 81, 2], [29, 79, 1], [30, 77, 1], [31, 76, 1], [32, 74, 1], [33, 76, 2], [35, 72, 1], [36, 69, 1], [37, 72, 1], [38, 77, 1], [39, 76, 1.5], [40.5, 74, .5], [41, 72, 1], [42, 71, 1], [43, 74, 1], [44, 79, 1], [45, 72, 3]];
@@ -17,5 +17,5 @@ export function piano(ctx, args) {
     x.setTransform(k, 0, 0, k, 0, 0); x.clearRect(0, 0, W, H); const w = W / 4, line = H - 64, sp = line / lead; for (let i = 0; i < 4; i++) { lit[i] = damp(lit[i], 0, 7, dt); x.fillStyle = `rgba(29,27,25,${0.42 + 0.1 * (i % 2)})`; x.fillRect(i * w + 2, 0, w - 4, H); x.fillStyle = '#f6f1e6'; x.beginPath(); x.roundRect(i * w + 5, line - 7 + lit[i] * 5, w - 10, 58, 9); x.fill(); x.fillStyle = COL[i]; x.beginPath(); x.roundRect(i * w + 5, line - 7 + lit[i] * 5, w - 10, 12, 6); x.fill(); if (!G.input.touch) { x.fillStyle = '#1d1b19'; x.font = '700 20px "Barlow Condensed","Arial Narrow",sans-serif'; x.textAlign = 'center'; x.fillText('DFJK'[i], (i + 0.5) * w, line + 34); } }
     for (const n of notes) { const y = line - (n.t - t) * sp, h = Math.max(20, n.d * sp * 0.62); if (y < -h || y > H + h || n.s === 1) continue; x.globalAlpha = n.s < 0 ? 0.25 : 1; x.fillStyle = COL[n.l]; x.beginPath(); x.roundRect(n.l * w + 11, y - h, w - 22, h, 9); x.fill(); x.fillStyle = '#ffffffb0'; x.beginPath(); x.roundRect(n.l * w + 16, y - 9, w - 32, 4, 2); x.fill(); x.globalAlpha = 1; }
     if (t < 0) head.set('Rehearsal piano', 'Tap the lane when the note meets the line'); else head.set('Rehearsal piano', combo > 4 ? `${combo} in a row` : `${Math.round(clamp(t / (T - 1)) * 100)}%`); if (t > T && !over) { over = true; const s = pts / notes.length; ctx.say(s > 0.85 ? 'Bravo, maestro' : s > 0.55 ? 'They danced!' : 'Brave notes', 'good'); ctx.sound('applause', { vol: 0.5 }); ctx.after(1.6, () => ctx.done({ ok: true, score: clamp(s), best })); }
-  }, end() { cv.remove(); } };
+  }, hint() { if (over) return null; const n = notes.find(n => !n.s && n.t - t < 0.05 && n.t - t > -0.12); if (!n) return null; const r = cv.getBoundingClientRect(); return Hn.tap(r.left + (n.l + 0.5) * r.width / 4, r.top + r.height * 0.8); }, end() { cv.remove(); } };
 }

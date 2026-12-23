@@ -2,7 +2,8 @@
 import { el } from './util.js';
 import { icon } from './icons.js';
 export function createActivities(G, root) {
-  const reg = new Map(), api = { current: null, register(id, f) { reg.set(id, f); }, has: id => reg.has(id), start, cancel() { api.current?.finish({ ok: false, cancelled: true }); }, update(dt) { const c = api.current; if (!c?.game) return; try { for (const l of [...c.later]) if ((l.t -= dt) <= 0) { c.later.delete(l); l.f(); if (c.over) return; } c.game.update?.(dt); } catch (e) { console.error('activity', c.id, e); c.finish({ ok: false, error: true }); } } };
+  const reg = new Map(), api = { current: null, register(id, f) { reg.set(id, f); }, has: id => reg.has(id), start, cancel() { api.current?.finish({ ok: false, cancelled: true }); }, /** what a sensible finger would do right now, read-only: {gesture, from, to, ms} in CSS px, or null = wait */
+    hint() { try { return api.current?.game?.hint?.() || null; } catch (e) { console.warn('hint', e); return null; } }, update(dt) { const c = api.current; if (!c?.game) return; try { for (const l of [...c.later]) if ((l.t -= dt) <= 0) { c.later.delete(l); l.f(); if (c.over) return; } c.game.update?.(dt); } catch (e) { console.error('activity', c.id, e); c.finish({ ok: false, error: true }); } } };
   async function start(id, args = {}) {
     const f = reg.get(id); if (!f) { console.warn('no activity', id); return { ok: false, missing: true }; } if (api.current) api.cancel();
     const box = el('div', 'pl-act pl-' + id, '', root), offs = []; let settle; const result = new Promise(r => settle = r), cur = { id, args, game: null, over: false, later: new Set() };

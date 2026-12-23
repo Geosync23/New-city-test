@@ -1,5 +1,5 @@
 // Backstage: the fly line and the follow-spot. During a real show the cues come from the simulation, otherwise it is a rehearsal.
-import { box, cyl, group, mat, fit, onPlane, stage, toScreen, label, THREE, clamp, damp, spring, light } from './kit.js';
+import { box, cyl, group, mat, fit, onPlane, stage, toScreen, label, THREE, clamp, damp, spring, light, H as Hn } from './kit.js';
 const live = G => G.sim?.theatre?.phase === 'show';
 /** Haul the rope hand over hand until the tape mark meets the brass pointer, then let it settle. */
 export function fly(ctx, args) {
@@ -18,7 +18,7 @@ export function fly(ctx, args) {
     t += dt; if (state === 'idle' && (ct -= dt) < 0) { state = 'stand'; ct = 1.3 + Math.random() * 1.2; head.set(show ? 'Fly line, live show' : 'Fly line, rehearsal', 'Stand by'); } else if (state === 'stand' && (ct -= dt) < 0 && !show) go(); else if (state === 'stand' && show && ct < -20) go(); if (G.autoplay && state === 'go') v = clamp((target - y) * 5, -0.9, 0.9);
     v *= Math.exp(-(grip ? 3.2 : 2.0) * dt); y += v * dt; if (y < -0.06) { y = -0.06; v *= -0.3; } if (y > 1.06) { y = 1.06; v *= -0.3; sway.v += 1; } if (state === 'go') { yT = y; const near = Math.abs(y - target) < 0.035; settle = near && Math.abs(v) < 0.12 ? settle + dt : 0; if (settle > 0.35) { const tt = t - tq, q = clamp(1.25 - Math.max(0, tt - 2.4) * 0.12, 0.3, 1); score += q; cue++; state = 'idle'; ct = 1.2; const s = toScreen(G, ptr.getWorldPosition(V)); ctx.burst(s[0] + 40, s[1] - 50, q > 0.9 ? 'On cue' : 'Landed'); ctx.sound('clunk', { vol: 0.7 }); ctx.buzz(25); lever.rotation.x = 0.9; Promise.resolve(G.sim?.cmd?.('fly', { line, to: target })).catch(() => { }); if (cue >= n) { state = 'end'; ctx.say(score / n > 0.85 ? 'Smooth as velvet' : 'Good hands', 'good'); ctx.after(1.3, () => ctx.done({ ok: true, score: score / n, show })); } } }
     lever.rotation.x = damp(lever.rotation.x, state === 'go' ? -0.7 : 0.3, 6, dt); hemp.offset.y = y * travel / 3.4 * 26; tape.position.y = clamp(1.35 + (target - y) * 1.15 * 1, 0.3, 2.42); tape.position.x = rx + sway.x * 0.02; spring(sway, 0, 16, 0.15, dt); sway.v += v * dt * 2 * Math.sin(t * 13); rope.position.x = rx + sway.x * 0.015; cw.position.y = 0.95 + y * 1.1; lamps[0].emissiveIntensity = state === 'stand' ? 1.6 + Math.sin(t * 9) * 0.6 : 0.06; lamps[1].emissiveIntensity = state === 'go' ? 2.4 : 0.06; G.world?.stage?.set?.(show ? {} : { fly: [0, 0, 0, 0, 0, 0].map((_, i) => i === Math.min(5, line) ? clamp(y) : 0) }); void yT;
-  } };
+  }, hint() { if (state !== 'go' || grip || Math.abs(v) > 0.25) return null; const e = target - y; if (Math.abs(e) < 0.03) return null; const d = clamp(e / 1.62, -0.5, 0.5) * innerHeight, X = innerWidth * 0.45, Y = innerHeight * 0.55 - d / 2; return Hn.drag([X, Y], [X, Y + d], 380); } };
 }
 /** Follow-spot: keep the circle of light on the dancer. */
 export function spot(ctx, args) {
@@ -34,6 +34,6 @@ export function spot(ctx, args) {
     if (G.autoplay) want.copy(D); const hz2 = 8.5; L.x = damp(L.x, want.x, hz2, dt); L.z = damp(L.z, want.z, hz2, dt); L.y = sy; const d = Math.hypot(L.x - D.x, L.z - D.z), hit = d < R; if (!over && t > 1.5) { all += dt; if (hit) { on += dt * (d < R * 0.55 ? 1 : 0.8); combo += dt; if (combo > 6) { combo = 0; ctx.say('Lovely', 'good'); } } else combo = 0; }
     const len = src.distanceTo(L), r = R * (0.2 + 0.8 * open); beam.position.copy(src); beam.scale.set(r, len, r); beam.quaternion.setFromUnitVectors(V.set(0, -1, 0), face.subVectors(L, src).normalize()); beam.material.uniforms.a.value = open; disc.position.copy(L); disc.position.y += 0.03; disc.scale.setScalar(r); disc.material.uniforms.a.value = open * (hit ? 1 : 0.7); if (G.keyLight) { G.keyLight.position.set(L.x, sy + 3, L.z + front * 1.2); G.keyLight.userData.want = open * 14; } Promise.resolve(G.frame.n % 6 === 0 ? G.sim?.cmd?.('spot', { x: L.x, z: L.z }) : 0).catch(() => { });
     head.set(show ? 'Follow-spot, live show' : 'Follow-spot, rehearsal', `${Math.round(all ? on / all * 100 : 100)}% in the light`); if (!over && t > T) { over = true; const s = clamp(on / all); ctx.say(s > 0.85 ? 'Bravo' : s > 0.6 ? 'Well lit' : 'She found you in the end', 'good'); ctx.sound('applause', { vol: 0.6 }); ctx.after(1.6, () => ctx.done({ ok: true, score: s, show })); }
-  } };
+  }, hint() { if (over) return null; const wx = D.x - want.x, wz = D.z - want.z; if (Math.hypot(wx, wz) < 0.15) return null; const k = 0.0125 * (G.camera.aspect < 1 ? 1.5 : 1), f = new THREE.Vector3().subVectors(L, src).setY(0).normalize(), dx = clamp((-f.z * wx + f.x * wz) / k, -150, 150), dy = clamp(-(f.x * wx + f.z * wz) / (k * 1.4), -200, 200), X = innerWidth / 2, Y = innerHeight * 0.6; return Hn.drag([X, Y], [X + dx, Y + dy], 130); } };
 }
 void box;

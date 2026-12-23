@@ -1,5 +1,5 @@
 // Cooking: chop along the marks, toss the pan at the right moment, season, plate. Real ingredients come from the bag.
-import { mat, box, cyl, ball, group, food, fit, onPlane, stage, squash, tweens, toScreen, THREE, clamp, damp, spring } from './kit.js';
+import { mat, box, cyl, ball, group, food, fit, onPlane, stage, squash, tweens, toScreen, THREE, clamp, damp, spring, H as Hn } from './kit.js';
 export const DISHES = {
   pasta: { name: 'Pasta al pomodoro', need: ['pasta', 'tomato', 'onion'], chop: ['onion', 'tomato'], pan: 0xc9402a }, omelette: { name: 'Herb omelette', need: ['eggs', 'greens', 'cheese'], chop: ['greens', 'cheese'], pan: 0xf1c24a },
   fish: { name: 'Pan-fried fish', need: ['fish', 'greens', 'tomato'], chop: ['tomato', 'greens'], pan: 0xe0b98a }, toast: { name: 'Fancy toast', need: ['bread', 'tomato'], chop: ['tomato', 'bread'], pan: 0xd79a4e },
@@ -13,7 +13,7 @@ export function cook(ctx, args) {
   const board = group(g, -0.3, top, O(0)), pan = group(g, 0.33, top + 0.02, O(0.0)), plate = group(g, 0.02, top, O(0.27)); box(0.5, 0.03, 0.33, 0xc8965a, 0, 0.015, 0, board, 0.012); box(0.49, 0.004, 0.32, 0xdaae74, 0, 0.031, 0, board, 0.002);
   const steel = mat(0xcfd3d6, { metalness: 0.6, roughness: 0.3 }), dark = mat(0x2a2829, { roughness: 0.45, metalness: 0.2 }); cyl(0.165, 0.135, 0.045, dark, 0, 0.024, 0, pan, 36); cyl(0.152, 0.13, 0.01, mat(0x3b3738, { roughness: 0.35 }), 0, 0.044, 0, pan, 36); const hd = box(0.03, 0.02, 0.24, dark, 0, 0.04, 0.27, pan, 0.01); hd.rotation.x = -0.12; cyl(0.12, 0.12, 0.012, mat(0xff7a2a, { emissive: 0xff5a14, emissiveIntensity: 1.6 }), 0.33, top + 0.004, O(0), g, 30); cyl(0.15, 0.09, 0.018, mat(0xf6f1e8, { roughness: 0.35 }), 0, 0.01, 0, plate, 36); plate.visible = false;
   const knife = group(g, -0.3, top + 0.2, O(0)); { const b = box(0.012, 0.05, 0.22, steel, 0, 0.025, -0.04, knife, 0.005); b.scale.x = 0.5; box(0.02, 0.028, 0.11, 0x3a2418, 0, 0.034, 0.12, knife, 0.01); }
-  const bits = [], q = D.chop.slice(); let cur = null, cuts = [], cutI = 0, sweep = 0, dir = 1, best = 0, lock = 0; const speed = () => 0.42 + score.length * 0.035;
+  const bits = [], q = D.chop.slice(); let cur = null, cuts = [], cutI = 0, sweep = 0, dir = 1, best = 0, lock = 0; let hits = 0; const speed = () => 0.34 + Math.min(10, hits) * 0.024;
   const marks = group(board, 0, 0.034, 0), line = box(0.006, 0.002, 0.3, mat(0xffffff, { emissive: 0xffffff, emissiveIntensity: 0.8 }), 0, 0.037, 0, board, 0.001);
   function next() {
     marks.clear(); const f = q.shift(); if (!f) return toPan(); cur = group(board, 0, 0.034, 0); const c = COL[f] || 0xffffff, W = 0.3, n = 6; cur.userData = { f, n, W, parts: [] };
@@ -22,8 +22,8 @@ export function cook(ctx, args) {
     cuts = []; for (let i = 1; i < n; i++) { const x = -W / 2 + i * W / n; const m = box(0.006, 0.003, 0.24, mat(0xffd23d, { emissive: 0xffb400, emissiveIntensity: 0.7 }), x, 0.004, 0, marks, 0.001); cuts.push({ x, m }); } cutI = 0; sweep = -0.22; dir = 1; cur.position.x = -0.5; const o = cur; tw.add(0.35, k => o.position.x = -0.5 * (1 - k)); head.set(D.name, `Tap when the knife is over a mark`);
   }
   function chop() {
-    if (phase !== 'chop' || !cur || lock > 0) return; const c = cuts.reduce((a, b) => Math.abs(b.x - sweep) < Math.abs(a.x - sweep) ? b : a, cuts[0]); if (!c) return; const d = Math.abs(c.x - sweep), pts = d < 0.007 ? 1 : d < 0.018 ? 0.75 : d < 0.03 ? 0.45 : 0; lock = 0.16; drop = 1; ctx.sound('chop', { vol: 0.6, rate: 0.95 + Math.random() * 0.12 }); shake = 0.5; const s = toScreen(G, knife.getWorldPosition(new THREE.Vector3()));
-    if (!pts) { ctx.burst(s[0], s[1], 'Missed', 'bad'); score.push(0.1); return; } ctx.buzz(8); score.push(pts); best = pts === 1 ? best + 1 : 0; ctx.burst(s[0], s[1], pts === 1 ? (best > 1 ? 'Perfect ×' + best : 'Perfect') : pts > 0.7 ? 'Good' : 'Wobbly'); c.m.visible = false; cuts.splice(cuts.indexOf(c), 1);
+    if (phase !== 'chop' || !cur || lock > 0) return; const c = cuts.reduce((a, b) => Math.abs(b.x - sweep) < Math.abs(a.x - sweep) ? b : a, cuts[0]); if (!c) return; const d = Math.abs(c.x - sweep), pts = d < 0.011 ? 1 : d < 0.022 ? 0.75 : d < 0.036 ? 0.45 : 0; lock = 0.16; drop = 1; ctx.sound('chop', { vol: 0.6, rate: 0.95 + Math.random() * 0.12 }); shake = 0.5; const s = toScreen(G, knife.getWorldPosition(new THREE.Vector3()));
+    if (!pts) { ctx.burst(s[0], s[1], 'Missed', 'bad'); score.push(0.1); return; } hits++; ctx.buzz(8); score.push(pts); best = pts === 1 ? best + 1 : 0; ctx.burst(s[0], s[1], pts === 1 ? (best > 1 ? 'Perfect ×' + best : 'Perfect') : pts > 0.7 ? 'Good' : 'Wobbly'); c.m.visible = false; cuts.splice(cuts.indexOf(c), 1);
     const part = cur.userData.parts; for (const p of part) { p.position.x += (p.userData.x > c.x ? 1 : -1) * 0.0035; } for (let i = 0; i < 5; i++) bits.push(bit(cur.userData.f, board.position.x + c.x, top + 0.09, O(0), true));
     if (!cuts.length) { const o = cur; cur = null; const from = o.position.clone(); tw.add(0.55, k => { o.position.set(from.x + k * 0.63, from.y + Math.sin(k * Math.PI) * 0.22, 0); o.rotation.z = -k * 1.2; o.scale.setScalar(1 - k * 0.35); }, { delay: 0.25 }).then(() => { o.removeFromParent(); ctx.sound('sizzle', { vol: 0.4 }); fill(o.userData.f, 14); next(); }); }
   }
@@ -46,6 +46,6 @@ export function cook(ctx, args) {
       if (phase === 'pan' || phase === 'salt') { spring(panY, 0, 15, 0.45, dt); pan.position.y = top + 0.02 + Math.max(0, panY.x * 0.5); pan.rotation.x = -panY.x * 0.9; }
       for (const m of inPan) { const u = m.userData; if (u.done) continue; const fl = u.home + (heat > 0.6 && phase === 'pan' ? Math.abs(Math.sin(t * 21 + u.w)) * 0.004 * heat : 0); u.vy -= 5.2 * dt; m.position.y += u.vy * dt; if (m.position.y <= fl) { m.position.y = fl; u.vy = u.vy < -0.6 ? -u.vy * 0.22 : 0; if (u.air) { u.air = false; } } else if (u.air) { m.rotation.x += u.w * dt; m.rotation.z += u.w * 0.6 * dt; } }
       for (let i = seas.length - 1; i >= 0; i--) { const m = seas[i]; m.position.y -= dt * 0.75; if (m.position.y < top + 0.07) { m.removeFromParent(); seas.splice(i, 1); } } if (phase === 'salt') head.set(D.name, 'Rub side to side to season ' + '•'.repeat(Math.min(5, Math.floor(salt / 180))));
-    }, end() { bar.remove(); },
+    }, hint() { const X = innerWidth / 2, Y = innerHeight * 0.55; if (phase === 'chop') return cur && lock <= 0 && cuts.some(c => Math.abs(c.x - (sweep + dir * speed() * 0.05)) < 0.011) ? Hn.tap(X, Y) : null; if (phase === 'pan') return heat > 0.65 && heat < 0.84 && up <= 0 ? Hn.swipe([X, Y], [X, Y - 130], 110) : null; if (phase === 'salt') return Hn.drag([X - 120, Y], [X + 120, Y], 220); return null; }, end() { bar.remove(); },
   };
 }
