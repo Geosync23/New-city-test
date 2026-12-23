@@ -6,7 +6,7 @@ export function createEngine(H, saved) {
   const save = () => H.save({ ...S }), x = {
     f: S.f, get day() { return S.day; }, get hour() { return H.hour(); }, set(k, v) { S.f[k] = v; save(); }, inPlace: p => H.inBuilding(p), side(id) { if (!S.sides[id]) { S.sides[id] = 1; save(); } },
     say: (k, t, m) => H.say(k, t, m), async pick(k, t, c, m) { const r = await H.say(k, t, m, Object.entries(c).map(([id, label]) => ({ id, label }))); return r ?? Object.keys(c)[0]; }, hint(id) { const h = HINTS[id]; if (h && !S.f['hint.' + id]) { hint = id; hintT = 0; } },
-  }; Object.assign(x, Object.fromEntries(['toast', 'banner', 'msg', 'sfx', 'wait', 'direct', 'release', 'give', 'gift', 'has', 'earn', 'ticket', 'collect', 'waiting', 'uniform', 'summary', 'credits', 'shot', 'music', 'canPlace', 'canCook'].map(k => [k, (...a) => H[k]?.(...a)])));
+  }; Object.assign(x, Object.fromEntries(['toast', 'banner', 'msg', 'sfx', 'wait', 'direct', 'release', 'give', 'gift', 'has', 'earn', 'ticket', 'collect', 'waiting', 'uniform', 'summary', 'credits', 'shot', 'music', 'canPlace', 'canCook', 'emote'].map(k => [k, (...a) => H[k]?.(...a)])));
   const step = () => byId[S.step], tryRun = async (what, fn) => { try { await fn(); } catch (e) { console.error('story', what, e); } }, sb = s => typeof s.sub === 'function' ? s.sub(x) : s.sub, txt = s => typeof s.text === 'function' ? s.text(x) : s.text, hr = () => { const h = x.hour; return h < 5 ? h + 24 : h; }, early = s => s.from != null && hr() < s.from, late = s => s.until != null && hr() >= s.until && !s.busy?.(x);
   function advance(i) {
     // jump over everything already done, or no longer possible; days wait for morning

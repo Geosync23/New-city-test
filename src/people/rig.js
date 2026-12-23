@@ -56,8 +56,8 @@ const L1 = J.shoulderY - J.elbow, L2 = J.elbow - J.wrist, K1 = J.hipY - J.knee, 
 export const UPRIGHT = new Set([3, 5, 7, 9, 16]);
 export const TWO_HAND = new Set([1, 2, 4, 8, 12, 17, 20]);
 
-/** root: 3x4 row-major (scale included); body {head,chest,hip} proportions; writes NB*12 floats into out at `at` */
-export function solve(p, root, body, prop, out, at) {
+/** body {head,chest,hip} proportions; writes NB*12 floats (person space, inverse bind applied) into out at `at`. Follow with place(). */
+export function solve(p, body, prop, out, at) {
   const sq = p[C.SQ], iq = 1 / sqrt(sq);
   setEuler(M, 0, p[C.HX], J.hips * sq + p[C.HY], p[C.HZ], p[C.HYW], p[C.HP], p[C.HR], iq, sq, iq);
   setEuler(T, 0, 0, J.waist - J.hips, 0, p[C.CY], p[C.CP], p[C.CR]); mul(M, 12, M, 0, T, 0);
@@ -93,9 +93,12 @@ export function solve(p, root, body, prop, out, at) {
   if (body.head !== 1) for (let i = 24; i < 36; i += 4) { M[i] *= body.head; M[i + 1] *= body.head; M[i + 2] *= body.head; }
   if (body.chest !== 1) for (let i = 12; i < 24; i += 4) M[i] *= body.chest;
   if (body.hip !== 1) for (let i = 0; i < 12; i += 4) { M[i] *= body.hip; M[192 + i] *= body.hip; }
-  for (let b = 0; b < NB; b++) {   // root * M * inverse bind (a translation)
-    const o = at + b * 12, r = REST[b]; mul(out, o, root, 0, M, b * 12);
+  for (let i = 0; i < NB * 12; i++) out[at + i] = M[i];
+  for (let b = 0; b < NB; b++) {   // M * inverse bind (a translation)
+    const o = at + b * 12, r = REST[b];
     out[o + 3] -= out[o] * r[0] + out[o + 1] * r[1]; out[o + 7] -= out[o + 4] * r[0] + out[o + 5] * r[1]; out[o + 11] -= out[o + 8] * r[0] + out[o + 9] * r[1];
   }
   return M;
 }
+/** out = root * local for every bone; root: 3x4 row-major, scale included */
+export function place(local, root, out, at) { for (let o = 0; o < NB * 12; o += 12) mul(out, at + o, root, 0, local, o); }

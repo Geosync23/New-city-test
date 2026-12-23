@@ -1,0 +1,2 @@
+<!DOCTYPE html><meta charset=utf-8><style>body{margin:8px;background:#ebe2cf;display:flex;flex-wrap:wrap;gap:6px;font:12px sans-serif}div{width:104px;background:#ddd1b8;border-radius:8px;text-align:center}</style><script type=module>
+import { ART, art } from '../goods.js'; import { GARMENTS } from '../../people/look.js'; for (const i of [...Object.keys(ART), ...GARMENTS]) document.body.insertAdjacentHTML('beforeend', `<div>${art(i, 78)}<br>${i.id || i}</div>`); window.ready = 1;</script>

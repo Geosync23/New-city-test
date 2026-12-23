@@ -1,18 +1,18 @@
 // Everybody on screen: one system for the crowd, the people close by and the player. Poses are computed here (rig + poses),
 // written as bone matrices into one texture, and three detail levels of the same body read them as instances.
 import * as THREE from 'three';
-import { solve, resetPose, NC, NB, C } from './rig.js';
+import { solve, place, resetPose, NC, NB, C } from './rig.js';
 import { POSES, SEATED, MOVING, strideLen, clamp, ss } from './poses.js';
 import { ANIM, PROP } from './anims.js';
 import { buildPerson, CONST_COLORS } from './mesh.js';
 
-const BW = NB * 3 + 3, LW = 16, GROUPS = [[0, 1, 2], [3, 4, 6], [5, 7], [8]];
+const BW = NB * 3 + 3, PER = 8, LW = 16, GROUPS = [[0, 1, 2], [3, 4, 6], [5, 7], [8]];
 const MOOD = { neutral: [0.25, 0, 0], happy: [0.9, 0.25, 0.1], sad: [-0.7, -0.5, 0.9], surprised: [0.1, 1, 0], cross: [-0.45, -0.9, -0.7], love: [1, 0.5, 0.2], wink: [0.9, 0.3, 0], tired: [-0.1, -0.25, 0.4] };
 const DECL = /* glsl */`
-attribute vec4 aSkin; attribute vec3 aPart; attribute vec2 aFat; attribute float iRow;
+attribute vec4 aSkin; attribute vec3 aPart; attribute vec2 aFat; attribute vec2 iRow;
 uniform highp sampler2D uBones, uLooks;
-vec4 ppB(int c){ return texelFetch(uBones, ivec2(c, int(iRow+0.5)), 0); }
-vec4 ppL(int c){ return texelFetch(uLooks, ivec2(c, int(iRow+0.5)), 0); }
+vec4 ppB(int c){ int j=int(iRow.y+0.5); return texelFetch(uBones, ivec2(c + (j%${PER})*${BW}, j/${PER}), 0); }
+vec4 ppL(int c){ return texelFetch(uLooks, ivec2(c, int(iRow.x+0.5)), 0); }
 mat4 ppM(int b){ vec4 a=ppB(b*3), c=ppB(b*3+1), d=ppB(b*3+2); return mat4(a.x,c.x,d.x,0., a.y,c.y,d.y,0., a.z,c.z,d.z,0., a.w,c.w,d.w,1.); }
 bool ppHidden(){ int cat=int(aPart.x+0.5); if(cat==0) return false; vec4 a=ppL(13), b=ppL(14); float v = cat==1?a.x:cat==2?a.y:cat==3?a.z:cat==4?a.w:cat==5?b.x:cat==6?b.y:cat==7?b.z:ppB(${NB * 3}).w;
   return ((int(aPart.y+0.5) >> int(v+0.5)) & 1) == 0; }
@@ -31,8 +31,8 @@ function split(g, cats) {
 let GEO = null; const geos = () => GEO ||= [0, 1, 2].map(q => { const g = buildPerson(q); return GROUPS.map(c => split(g, c)); });
 
 export function createCrowd(scene, { max = 480, patch = null, shadows = true } = {}) {
-  const bones = new Float32Array(BW * max * 4), looks = new Float32Array(LW * max * 4), mk = (d, w) => { const t = new THREE.DataTexture(d, w, max, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
-  const tB = mk(bones, BW), tL = mk(looks, LW), uni = { uBones: { value: tB }, uLooks: { value: tL } }, fill = { value: new THREE.Vector3() };
+  const ROWS = Math.ceil(max / PER), bones = new Float32Array(BW * PER * ROWS * 4), looks = new Float32Array(LW * max * 4), mk = (d, w, h) => { const t = new THREE.DataTexture(d, w, h, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t; };
+  const tB = mk(bones, BW * PER, ROWS), tL = mk(looks, LW, max), uni = { uBones: { value: tB }, uLooks: { value: tL } }, fill = { value: new THREE.Vector3() };
   const pal = CONST_COLORS.map(h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; }).join(',');
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0, side: THREE.DoubleSide }); mat.name = 'people';
   mat.onBeforeCompile = s => {
@@ -78,14 +78,14 @@ diffuseColor.rgb = ppc;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = pRough;')
       .replace('#include <opaque_fragment>', `{ float rim = pow(1.0-clamp(dot(normal, normalize(vViewPosition)),0.0,1.0), 3.0); outgoingLight += outgoingLight*rim*0.55 + diffuseColor.rgb*uFill*(0.62+0.5*normal.y+0.35*rim); }\n#include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'people4'; patch?.(mat);
-  const dep = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); dep.onBeforeCompile = s => { Object.assign(s.uniforms, uni); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DECL}`).replace('#include <begin_vertex>', `${SKIN}\nvec3 transformed = ppOff ? vec3(0.0,-1e4,0.0) : (ppA*vec4(ppPos,1.0)).xyz;`); }; dep.customProgramCacheKey = () => 'peopleD';
+  mat.customProgramCacheKey = () => 'people5'; patch?.(mat);
+  const dep = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide }); dep.onBeforeCompile = s => { Object.assign(s.uniforms, uni); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${DECL}`).replace('#include <begin_vertex>', `${SKIN}\nvec3 transformed = ppOff ? vec3(0.0,-1e4,0.0) : (ppA*vec4(ppPos,1.0)).xyz;`); }; dep.customProgramCacheKey = () => 'peopleD5';
   const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide, shadowSide: THREE.BackSide });   // shadow casters use the light body
   const group = new THREE.Group(); group.name = 'people'; scene.add(group);
   // lists[lod][group]: instance rows. lod 3 = shadow only (low geometry)
   const lists = [0, 1, 2, 3].map(q => GROUPS.map((_, k) => {
     const src = geos()[q === 3 ? 0 : q][k], g = new THREE.InstancedBufferGeometry(); for (const n in src.attributes) g.setAttribute(n, src.attributes[n]); g.index = src.index;
-    const row = new THREE.InstancedBufferAttribute(new Float32Array(max), 1); row.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iRow', row); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+    const row = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); row.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iRow', row); g.instanceCount = 0; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     const m = new THREE.Mesh(g, q === 3 ? ghost : mat); m.frustumCulled = false; m.matrixAutoUpdate = false; if (q === 3) { m.castShadow = shadows; m.customDepthMaterial = dep; } else m.receiveShadow = true; m.visible = false; group.add(m); return { g, m, row, n: 0 };
   }));
 
@@ -94,7 +94,7 @@ diffuseColor.rgb = ppc;`)
   const col = new THREE.Color(), put = (o, hex) => { col.setHex(hex); looks[o] = col.r; looks[o + 1] = col.g; looks[o + 2] = col.b; looks[o + 3] = 1; };
   function person(i) {
     const r = Math.sin(i * 91.7 + 3) * 43758.5453, a = r - Math.floor(r), q = Math.sin(i * 47.3 + 9) * 23421.631, b = q - Math.floor(q);
-    return P[i] ||= { i, on: false, x: 0, y: 0, z: 0, yaw: 0, m: null, anim: 0, prev: -1, mix: 1, t: a * 50, t0: 0, prop: 0, seat: 0.46, sp: 0, vs: 0, turn: 0, look: null, id: a, k: { ph: a, v: 0, r: a, r2: b, bounce: 1, slouch: 0, seat: 0.46, prop: 0, turn: 0, sitting: false }, pose: new Float32Array(NC), s: null,
+    return P[i] ||= { i, on: false, x: 0, y: 0, z: 0, yaw: 0, m: null, anim: 0, prev: -1, mix: 1, t: a * 50, t0: 0, prop: 0, seat: 0.46, sp: 0, vs: 0, turn: 0, look: null, id: a, k: { ph: a, v: 0, r: a, r2: b, bounce: 1, slouch: 0, seat: 0.46, prop: 0, turn: 0, sitting: false }, pose: new Float32Array(NC), loc: new Float32Array(NB * 12), F: new Float32Array(8), s: null,
       ly: 0, lp: 0, gaze: [0, 0], gt: a * 3, blink: 0, bt: 1 + b * 4, mood: 'neutral', f: [0.2, 0, 0], talk: 0, talking: false, open: 0, hero: false, lastDraw: -9, fade: 0.22, lean: [0, 0], air: 0, squash: 1, extra: null, wink: 0, step: 0, onStep: null, oneT: -1, speedK: 1 };
   }
   function setLook(i, L) {
@@ -123,31 +123,32 @@ diffuseColor.rgb = ppc;`)
     let ty = 0, tp = 0; if (p.look) { const dx = p.look.x - p.x, dy = p.look.y - (p.y + 1.5 * H), dz = p.look.z - p.z, d = Math.hypot(dx, dz); let a2 = Math.atan2(-dx, -dz) - p.yaw - q[C.HYW] * 0.5; a2 = Math.atan2(Math.sin(a2), Math.cos(a2)); if (Math.abs(a2) < 2.1 && d > 0.15) { ty = clamp(a2, -1.25, 1.25); tp = clamp(-Math.atan2(dy, d), -0.6, 0.6); } }
     const e = Math.min(1, dt * 7); p.ly += (ty - p.ly) * e; p.lp += (tp - p.lp) * e; const wl = p.look ? 1 : 0; p.lw = (p.lw || 0) + (wl - (p.lw || 0)) * e; q[C.NY] = q[C.NY] * (1 - p.lw * 0.75) + p.ly * 0.72; q[C.CY] += p.ly * 0.2; q[C.NP] = q[C.NP] * (1 - p.lw * 0.6) + p.lp * 0.8;
   }
-  function face(p, dt, a) {
+  function face(p, dt) {
     p.bt -= dt; if (p.bt < 0) { p.bt = p.anim === ANIM.sleep ? 1 : (1.4 + Math.random() * 4.2) * (Math.random() < 0.15 ? 0.08 : 1); p.bl = 0.17; } p.bl = Math.max(0, (p.bl || 0) - dt); let blink = p.bl > 0 ? Math.sin(p.bl / 0.17 * Math.PI) * 1.3 : 0; if (p.anim === ANIM.sleep || p.mood === 'asleep') blink = 1;
     p.gt -= dt; if (p.gt < 0) { p.gt = 0.5 + Math.random() * 2.6; const s = p.look ? 0.18 : 0.75; p.gz = [(Math.random() * 2 - 1) * s, (Math.random() * 2 - 1) * s * 0.4]; } const g = p.gz || p.gaze, e = Math.min(1, dt * 22); const sx = clamp((p.look ? -(p.ly * 0) : 0) + g[0], -1, 1); p.gaze[0] += (sx - p.gaze[0]) * e; p.gaze[1] += (g[1] - p.gaze[1]) * e;
     const m = MOOD[p.mood] || MOOD.neutral, em = Math.min(1, dt * 8); for (let i = 0; i < 3; i++) p.f[i] += (m[i] - p.f[i]) * em;
     const an = p.anim, talk = p.talking || an === ANIM.talk || an === ANIM.talk2 || an === ANIM.sitTalk, laugh = an === ANIM.laugh || an === ANIM.cheer; const o = talk ? clamp(0.32 + 0.4 * Math.sin(p.t * 19) * Math.sin(p.t * 7.3 + p.i), 0, 0.9) : laugh ? 0.75 + 0.2 * Math.sin(p.t * 16) : an === ANIM.surprise ? 0.8 : an === ANIM.sitEat ? Math.max(0, Math.sin(p.t * 9)) * 0.2 : 0; p.open += (o - p.open) * Math.min(1, dt * 24);
     let sm = p.f[0], br = p.f[1], ti = p.f[2]; if (laugh || an === ANIM.dance || an === ANIM.wave || an === ANIM.applaud) { sm = Math.max(sm, 0.95); br = Math.max(br, 0.3); } if (an === ANIM.lift || an === ANIM.bench) { sm = -0.4; br = -0.6; ti = -0.5; } if (an === ANIM.queue) { br = Math.min(br, -0.15); sm = Math.min(sm, -0.15); }
-    bones.set([blink, sm, p.open, p.prop], a + NB * 12); bones.set([p.gaze[0], p.gaze[1], br, ti], a + NB * 12 + 4);
+    const F = p.F; F[0] = blink; F[1] = sm; F[2] = p.open; F[3] = p.prop; F[4] = p.gaze[0]; F[5] = p.gaze[1]; F[6] = br; F[7] = ti;
   }
 
+  const add = (g, i, j) => { g.row.array[g.n * 2] = i; g.row.array[g.n * 2 + 1] = j; g.n++; };
   /** dt seconds; camera decides detail. focus: optional point to always keep detailed */
   function update(dt, camera) {
     clock += dt; frame++; camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); const e = camera.matrixWorld.elements, cx = e[12], cy = e[13], cz = e[14], zoom = camera.isPerspectiveCamera ? Math.tan(camera.fov * Math.PI / 360) * 2 : 0.05;
-    for (const l of lists) for (const g of l) g.n = 0; counts.hero = counts.near = counts.far = counts.posed = 0;
+    for (const l of lists) for (const g of l) g.n = 0; counts.hero = counts.near = counts.far = counts.posed = 0; let nv = 0;
     for (let i = 0; i < max; i++) {
       const p = P[i]; if (!p || !p.on || !p.lookData) continue; if (p.m) { const m = p.m.matrixWorld.elements; p.x = m[12]; p.y = m[13]; p.z = m[14]; p.yaw = Math.atan2(m[8], m[10]); }
       const d = Math.hypot(p.x - cx, p.y + 1 - cy, p.z - cz) * zoom; sph.center.set(p.x, p.y + 0.9, p.z); const seen = frustum.intersectsSphere(sph), sh = d < 34; if (!seen && !(sh && frustumNear(p, 9))) { p.acc = (p.acc || 0) + dt; p.t += dt; if (!p.onStep) continue; }
       const px = p.hero || d < 5 * detail ? 2 : d < 14 * detail ? 1 : 0; p.acc = (p.acc || 0) + dt; const skip = p.hero ? 1 : d < 12 ? 1 : d < 30 ? 2 : 3;
-      if (p.lastDraw < frame - 6 || (frame + i) % skip === 0 || p.mix < 1 && d < 25) { const h = Math.min(p.acc, 0.1); p.acc = 0; animate(p, h); counts.posed++; p.dirty = true; if (px || p.talking) face(p, h, i * BW * 4); else { bones[i * BW * 4 + NB * 12] = p.anim === ANIM.sleep ? 1 : 0; bones[i * BW * 4 + NB * 12 + 1] = 0.25; bones[i * BW * 4 + NB * 12 + 2] = 0; bones[i * BW * 4 + NB * 12 + 3] = p.prop; } }
+      if (p.lastDraw < frame - 6 || (frame + i) % skip === 0 || p.mix < 1 && d < 25) { const h = Math.min(p.acc, 0.1); p.acc = 0; animate(p, h); counts.posed++; p.dirty = true; if (px || p.talking) face(p, h); else { const F = p.F; F[0] = p.anim === ANIM.sleep ? 1 : 0; F[1] = 0.25; F[2] = 0; F[3] = p.prop; } const M = solve(p.pose, p.body, p.prop, p.loc, 0); p.after?.(M); }
       p.lastDraw = frame; const H = p.h || 1;
       if (p.m) { const m = p.m.matrixWorld.elements; for (let r = 0; r < 3; r++) { root[r * 4] = m[r] * H; root[r * 4 + 1] = m[4 + r] * H; root[r * 4 + 2] = m[8 + r] * H; root[r * 4 + 3] = m[12 + r]; } } else { const c = Math.cos(p.yaw) * H, s = Math.sin(p.yaw) * H; root[0] = c; root[1] = 0; root[2] = s; root[3] = p.x; root[4] = 0; root[5] = H; root[6] = 0; root[7] = p.y; root[8] = -s; root[9] = 0; root[10] = c; root[11] = p.z; }
-      const M = solve(p.pose, root, p.body, p.prop, bones, i * BW * 4); p.after?.(M, root);
-      if (seen) { const L = lists[px]; L[0].row.array[L[0].n++] = i; L[1].row.array[L[1].n++] = i; if (p.has[2] && (px || d < 40)) L[2].row.array[L[2].n++] = i; if (p.prop) L[3].row.array[L[3].n++] = i; px === 2 ? counts.hero++ : px ? counts.near++ : counts.far++; }
-      if (sh) { const L = lists[3]; L[0].row.array[L[0].n++] = i; L[1].row.array[L[1].n++] = i; if (p.prop) L[3].row.array[L[3].n++] = i; }
+      const j = nv++, at = j * BW * 4; place(p.loc, root, bones, at); for (let c = 0; c < 8; c++) bones[at + NB * 12 + c] = p.F[c];
+      if (seen) { const L = lists[px]; add(L[0], i, j); add(L[1], i, j); if (p.has[2] && (px || d < 40)) add(L[2], i, j); if (p.prop) add(L[3], i, j); px === 2 ? counts.hero++ : px ? counts.near++ : counts.far++; }
+      if (sh) { const L = lists[3]; add(L[0], i, j); add(L[1], i, j); if (p.prop) add(L[3], i, j); }
     }
-    for (const l of lists) for (const g of l) { g.g.instanceCount = g.n; g.m.visible = g.n > 0; if (g.n) { g.row.clearUpdateRanges(); g.row.addUpdateRange(0, g.n); g.row.needsUpdate = true; } } tB.needsUpdate = true;
+    for (const l of lists) for (const g of l) { g.g.instanceCount = g.n; g.m.visible = g.n > 0; if (g.n) { g.row.clearUpdateRanges(); g.row.addUpdateRange(0, g.n * 2); g.row.needsUpdate = true; } } for (let r = 0; r * PER < nv; r++) tB.addUpdateRange(r * PER * BW * 4, Math.min(PER, nv - r * PER) * BW * 4); if (nv) tB.needsUpdate = true;
   }
   const frustumNear = (p, r) => { sph.radius = r; const k = frustum.intersectsSphere(sph); sph.radius = 1.4; return k; };
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
