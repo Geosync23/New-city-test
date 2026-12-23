@@ -6,12 +6,12 @@ export function createBridge(G) {
   const S = () => G.sim, doors = G.map.doors || [], open = new Float32Array(doors.length), last = new Float32Array(doors.length).fill(-1), grid = new Map(), C = 6, k = (x, z) => Math.floor(x / C) * 4096 + Math.floor(z / C), cars = new Map(), pp = new Map(), stock = new Map(); let t = 0, tick = 0;
   doors.forEach((d, i) => { const q = k(d.x, d.z); if (!grid.has(q)) grid.set(q, []); grid.get(q).push(i); }); const want = new Float32Array(doors.length), active = new Set(), lifts = G.map.lifts || [], liftDoor = new Map(); lifts.forEach((l, i) => l.stops.forEach(s => liftDoor.set(s.door, [i, s.y])));
   const near = (x, y, z, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const n of grid.get(k(x + i * C, z + j * C)) || []) { const d = doors[n]; if (liftDoor.has(d.id) || Math.abs(d.y - y) > 1.6) continue; const e = Math.hypot(d.x - x, d.z - z); if (e < r + d.w * 0.35) { want[n] = 1; active.add(n); } } };
-  const b = {
+  const b = { hideVehicle: -1,
     open, isOpen: id => open[doors.findIndex(d => d.id === id)] || 0,
     update(dt) {
       const W = G.world, s = S(), f = G.cam.focus; if (!s || !W) return; t += dt; tick++;
       if (W.vehicles?.set && s.vehicles) for (let i = 0; i < (s.nVehicles || 0); i++) {
-        const o = i * VS, a = s.vehicles, kd = KIND[a[o + V_.kind]], fl = a[o + V_.flags]; if (kd === 'train') continue; const hide = i === G.car?.id || fl & VF.PLAYER && G.player.vehicle; if (hide) { if (cars.has(i)) { W.vehicles.remove(i); cars.delete(i); } continue; }
+        const o = i * VS, a = s.vehicles, kd = KIND[a[o + V_.kind]], fl = a[o + V_.flags]; if (kd === 'train') continue; const hide = i === b.hideVehicle || i === G.car?.id || fl & VF.PLAYER && G.player.vehicle; if (hide) { if (cars.has(i)) { W.vehicles.remove(i); cars.delete(i); } continue; }
         let c = cars.get(i); if (!c) { c = { kind: kd, color: a[o + V_.colour], doors: {}, roll: 0, ly: a[o + 3] }; cars.set(i, c); } const far = (a[o] - f.x) ** 2 + (a[o + 2] - f.z) ** 2 > 22500; if (far && (tick + i) % 3) continue;
         c.x = a[o]; c.y = a[o + 1]; c.z = a[o + 2]; const yr = Math.atan2(Math.sin(a[o + 3] - c.ly), Math.cos(a[o + 3] - c.ly)) / Math.max(dt, 1e-3); c.ly = a[o + 3]; c.roll = damp(c.roll, clamp(-yr * a[o + V_.speed] * 0.008, -0.06, 0.06), 6, dt); c.yaw = a[o + 3]; c.pitch = a[o + 4]; c.speed = a[o + 5]; c.steer = a[o + 6]; c.brake = !!(fl & VF.BRAKE); c.lights = !!(fl & VF.LIGHTS); c.ind = fl & VF.LEFT ? -1 : fl & VF.RIGHT ? 1 : 0; const op = fl & VF.DOORS ? 1 : 0; c.doors.side = c.doors.back = damp(c.doors.side || 0, op, 6, dt); W.vehicles.set(i, c);
       }

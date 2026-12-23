@@ -24,7 +24,7 @@ const guard = (name, o, fn) => { try { fn(); } catch (e) { const k = 'e_' + name
 async function boot() {
   const say = (k, t) => { G.ui?.loading?.(k, t); };
   const stand = G.standin = createStandin(G); G.audio = await load('audio', './audio/index.js', m => m.createAudio(G), () => null) || { play() { }, loop() { }, theatre() { }, music() { }, unlock() { } };
-  G.map = await load('map', './shared/map.js', m => { const o = m.default || m.map || m.MAP || m; return o.groundY ? o : null; }, standMap); G.space = createSpace(G.map); G.nav = createNav(G.map, G.space); G.input = createInput(window);
+  G.map = await load('map', './shared/map.js', m => { const o = m.default || m.map || m.MAP || m; return o.groundY ? o : null; }, standMap); G.space = createSpace(G.map); G.nav = createNav(G.map, G.space); G.spot = id => G.map.SPOT ? G.map.SPOT(id) : G.map.spots.find(s => s.id === id); G.input = createInput(window);
   G.cam = { shots: [], focus: new THREE.Vector3() }; G.player = createPlayer(G); G.act = null; G.cam = createCam(G); G.cam.mode = G.save.get('cam', Q.get('cam') || 'third'); G.interact = createInteract(G, root); G.act = createActivities(G, root); G.controls = createControls(G, root); G.drive = createDrive(G);
   G.ui = await load('ui', './ui/index.js', m => m.createUI(G), () => null); say(0.2, 'Laying out the streets'); G.sim = await load('sim', './sim/host.js', m => m.createSim(G), () => stand.sim(G.map)); say(0.35, 'Waking everybody up'); resize();
   G.world = await load('world', './render/index.js', m => m.createWorld(G), () => stand.world(G.map)); say(0.8, 'Putting the kettle on');
@@ -35,7 +35,7 @@ async function boot() {
   if (Q.has('act')) G.act.start(Q.get('act'), G.testArgs?.(Q.get('act')) || {});
 }
 function start() {
-  const S = G.map.spots, spot = id => G.map.SPOT ? G.map.SPOT(id) : Array.isArray(S) ? S.find(s => s.id === id) : S?.[id], sv = G.save.get('at', null), at = spot(Q.get('at')) || (Q.has('xz') ? (([x, z, y]) => ({ x: +x, z: +z, y: y ? +y : undefined }))(Q.get('xz').split(',')) : null) || (sv && isFinite(sv.x) ? sv : null) || G.story?.startAt || spot('start') || spot('lobby.desk') || spot('flat.sofa') || { x: 0, z: 0 }; G.spot = id => spot(id); G.player.teleport(at);
+  const spot = G.spot, sv = G.save.get('at', null), at = spot(Q.get('at')) || (Q.has('xz') ? (([x, z, y]) => ({ x: +x, z: +z, y: y ? +y : undefined }))(Q.get('xz').split(',')) : null) || (sv && isFinite(sv.x) ? sv : null) || G.story?.startAt || spot('start') || spot('lobby.desk') || spot('flat.sofa') || { x: 0, z: 0 }; G.player.teleport(at);
   if (Q.has('min')) { G.clock.min = +Q.get('min'); }
 }
 let W = 0, H = 0, dpr = 1, res = 1; function resize() { W = innerWidth; H = innerHeight; if (!W || !H) return; const max = [1.0, 1.5, 2][G.quality]; dpr = Math.min(devicePixelRatio || 1, max) * res; G.camera.aspect = W / H; G.camera.updateProjectionMatrix(); if (G.world?.resize) G.world.resize(W, H, dpr); else { renderer.setPixelRatio(dpr); renderer.setSize(W, H, false); } }
