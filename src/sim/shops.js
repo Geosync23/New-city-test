@@ -4,6 +4,7 @@ import { FN, HOOK, say, pickFree, release } from './body.js';
 import { travel, goHome, add, sum, pay } from './life.js';
 import { PROD, PRODUCTS } from './const.js';
 import { shoppingList } from './plan.js';
+import { remember } from './memory.js';
 const BAR = ['sandwich', 'pie'];
 const CAFE = ['espresso', 'soup', 'sandwich', 'pie'];
 export class Shops {
@@ -47,7 +48,7 @@ FN.pickCoat = (sim, p, b) => { const S = sim.S, ok = k => PROD[k].price < p.mone
 FN.pickSofa = (sim, p, b) => { const can = PRODUCTS.filter(q => q.shop === 'furniture' && q.price < p.money * .7), q = sim.city.of(b, 'tillq')[0]; FN.enjoyed(sim, p, .2); if (!can.length || !q || sim.R.chance(.4)) { say(p, 'Just browsing', ''); return; } const it = sim.R.pick(can); p.q.push(['say', `Ordering: ${it.name.toLowerCase()}`, 'It will be delivered by van'], ['fn', 'fee', it.price], ['q', q.i], ['fn', 'sofaPaid', it.id]); };
 FN.sofaPaid = (sim, p, it) => { p.prop = 0; if (p.paid) { sim.depot.order(p, it, 1, 1); FN.enjoyed(sim, p, .4); } p.paid = 0; p.fee = 0; p.gave = 0; };
 FN.sitDown = (sim, p, b) => { p.gave = 0; if (!p.meal) { p.prop = 0; say(p, 'Leaving the café', 'No luck today'); p.needs.social = Math.min(1, p.needs.social + .1); return; } const s = pickFree(sim, b, 'seat', p), it = p.meal; say(p, `Enjoying: ${PROD[it].name.toLowerCase()}`, 'At a table in the café'); if (s) p.q.push(['go', s.i]); p.q.push(['do', it === 'espresso' ? A.drink : A.sitEat, sim.R.r(14, 26)], ['fn', 'ate', b]); };
-FN.ate = (sim, p, b) => { const it = PROD[p.meal]; add(sim.S.used, p.meal, 1); p.meal = null; p.needs.food = Math.min(1, p.needs.food + it.food); p.needs.energy = Math.min(1, p.needs.energy + (it.energy || 0)); p.needs.social = Math.min(1, p.needs.social + .35); p.prop = 0; sim.S.biz[b].dishes++; release(sim, p); };
+FN.ate = (sim, p, b) => { const it = PROD[p.meal]; add(sim.S.used, p.meal, 1); p.meal = null; p.needs.food = Math.min(1, p.needs.food + it.food); p.needs.energy = Math.min(1, p.needs.energy + (it.energy || 0)); p.needs.social = Math.min(1, p.needs.social + .35); p.prop = 0; sim.S.biz[b].dishes++; { const P = sim.S.player; if (P.place === b + 1 && Math.hypot(P.x - p.x, P.z - p.z) < 2.7) remember(sim, p, 'cafe'); } release(sim, p); };
 const GYM = { treadmill: [A.treadmill, 'Running on the treadmill'], bike: [A.bike, 'Cycling nowhere fast'], bench: [A.bench, 'Pressing weights'], weights: [A.lift, 'Lifting weights'], bag: [A.punch, 'Punching the bag'], mat: [A.yoga, 'Stretching on the mat'] };
 FN.workout = (sim, p, b) => { p.gave = 0; p.fee = 0; p.prop = 0; if (!p.paid) return; p.paid = 0; const ks = Object.keys(GYM).filter(k => sim.city.of(b, k).length); for (let i = 2 + sim.R.i(2); i--;) { const k = sim.R.pick(ks), s = pickFree(sim, b, k, p); if (s) p.q.push(['say', GYM[k][1], 'Working on the form'], ['go', s.i], ['do', GYM[k][0], sim.R.r(16, 28)]); } p.q.push(['fn', 'trained']); const w = pickFree(sim, b, 'shower', p); if (w) p.q.push(['say', 'Taking a shower'], ['go', w.i], ['do', A.wash, 7], ['fn', 'washed']); };
 FN.trained = (sim, p) => { p.needs.fitness = 1; p.needs.hygiene = Math.max(.1, p.needs.hygiene - .3); p.needs.fun = Math.min(1, p.needs.fun + .1); };

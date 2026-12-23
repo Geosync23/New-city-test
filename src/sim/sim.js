@@ -13,11 +13,13 @@ import { Transit, unboard } from './transit.js';
 import { Theatre } from './theatre.js';
 import { show } from './shows.js';
 import { Town } from './town.js';
+import { remember, tell } from './memory.js';
+import { pack, unpack } from './pack.js';
 import { Player } from './player.js';
 import { minutesLeft, bills, calls } from './plan.js';
 const HOURS = { grocery: [7, 21], cafe: [7, 20], clothes: [10, 20], furniture: [10, 20], gym: [6, 22] };
 export const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const G = 1.3, HN = 4096, q3 = (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v;
+const G = 1.3, HN = 4096;
 const SEATS = { [VEH.car]: [[-.37, -.05], [.37, -.05], [-.37, .8], [.37, .8]], [VEH.cab]: [[-.37, -.05], [.37, -.05], [-.37, .85], [.37, .85]], [VEH.van]: [[-.5, -1.35], [.5, -1.35]], [VEH.truck]: [[-.6, -2.7], [.6, -2.7]] };
 function seat(kind, n) { const l = SEATS[kind]; if (l) return [...l[n % l.length], kind === VEH.truck ? .9 : kind === VEH.van ? .5 : .12]; if (kind === VEH.bus) { if (!n) return [-.65, -3.5, .55]; n--; return [[-.95, -.45, .45, .95][n % 4], -2.2 + (n / 4 | 0) * .95, .55]; } if (!n) return [0, -6.6, 1]; n--; return n < 16 ? [n % 2 ? 1.05 : -1.05, -5 + (n >> 1) * 1.35, 1] : [(n % 3 - 1) * .55, -4.6 + ((n - 16) / 3 | 0) * 1.3, 1]; }
 
@@ -32,7 +34,7 @@ export class Sim {
     // a stand at the kerb for every bus, not far from the square, where they spend the night
     this.stands = []; { const hub = (map.bus?.stops || []).find(s => s.id === 'bus.square') || map.bus?.stops?.[0]; if (hub) { const D = c.to(hub.node).d; for (const B of [...c.bays].sort((a, b) => D[a.node] - D[b.node])) { if (this.stands.length > 2) break; const L = c.lanes[B.lane]; if (B.kind !== 'kerb' || B.s < 16 || B.s > L.len - 14 || D[B.node] < 45 || this.stands.some(i => Math.hypot(c.bays[i].x - B.x, c.bays[i].z - B.z) < 14)) continue; B.kind = 'stand'; for (const q of c.bays) if (q !== B && q.kind === 'kerb' && q.lane === B.lane && Math.abs(q.s - B.s) < 9.5) q.kind = 'keep'; this.stands.push(B.i); } } }
     this.head = new Int32Array(HN); this.next = new Int32Array(600); this.moving = [];
-    this.sig = [c.N, c.spots.length, c.bays.length, c.lanes.length, PRODUCTS.length, 3].join(); let old = o.save ? typeof o.save === 'string' ? JSON.parse(o.save) : o.save : null; if (old && old.sig !== this.sig) { this.migrated = old; old = null; o = { ...o, save: null }; }
+    this.sig = [c.N, c.spots.length, c.bays.length, c.lanes.length, PRODUCTS.length, 3].join(); let old = o.save ? unpack(o.save) : null; if (old && old.sig !== this.sig) { this.migrated = old; old = null; o = { ...o, save: null }; }
     if (old) { this.S = old; for (const T of old.trucks) if (T.at >= 0 && T.stops[0]) T.stops[0].cargo = T.cargo; // one and the same pile, JSON made two of it
       this.R = new Rng(old.rng); } else this.fresh(o.seed ?? 7);
     if (this.migrated) this.adopt(this.migrated);
@@ -95,10 +97,10 @@ export class Sim {
     if (p.vis && !p.place && p.veh < 0) { if (this.S.wx.rain > .3) this.town.wetPerson(p); else if (this.town.players?.length) this.town.music(p); }
     if (p.vis && p.veh < 0 && !p.rush && !p.comm && p.cool <= 0 && p.st?.leg === 1 && p.xing < 0 && !p.place && p.lift < 0 && !this.S.trucks.some(t => t.driver === p.id)) for (const [o, kind] of p.ties) { const q = this.S.people[o]; if (q.vis && q.veh < 0 && !q.place && q.st?.leg === 1 && q.xing < 0 && q.cool <= 0 && !q.rush && !q.comm && Math.abs(q.x - p.x) < 2.2 && Math.abs(q.z - p.z) < 2.2) { this.chat(p, q, kind); break; } }
   }
-  chat(p, q, kind) { const t = this.R.r(5, 9); for (const [a, b] of [[p, q], [q, p]]) { a.cool = 240; const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)), d = a.doing, w = a.why; a.st = null; a.q.unshift(['say', `Chatting with ${b.short || b.name}`, kind === 'friend' ? 'Friends met by chance' : `They know each other: ${kind}`], ['do', a === p ? A.talk : A.listen, t, null, 0, yaw], ['do', a === p ? A.laugh : A.talk2, 1.4, null, 0, yaw], ['say', d, w]); a.needs.social = Math.min(1, a.needs.social + .2); } this.S.stat.chats = (this.S.stat.chats || 0) + 1; }
+  chat(p, q, kind) { const t = this.R.r(5, 9); for (const [a, b] of [[p, q], [q, p]]) { a.cool = 240; const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)), d = a.doing, w = a.why; a.st = null; a.q.unshift(['say', `Chatting with ${b.short || b.name}`, kind === 'friend' ? 'Friends met by chance' : `They know each other: ${kind}`], ['do', a === p ? A.talk : A.listen, t, null, 0, yaw], ['do', a === p ? A.laugh : A.talk2, 1.4, null, 0, yaw], ['say', d, w]); a.needs.social = Math.min(1, a.needs.social + .2); } tell(this, p, q); tell(this, q, p); this.S.stat.chats = (this.S.stat.chats || 0) + 1; }
   trip(p, node) { if (p.at === 'out') return 160; const d = this.city.to(node).d[p.node]; return d > 1e8 ? 60 : d / p.pace * 1.15 + 14; }
   obstacles() { const S = this.S, l = this.traffic.obs = [], p = S.player; if (p.veh >= 0 && S.veh[p.veh].mode === 'player') { const v = S.veh[p.veh]; l.push({ id: v.id, x: v.x, y: v.y, z: v.z, yaw: v.yaw, v: p.spd, r: .95, l: v.len / 2 }); } else l.push({ id: -1, x: p.x, y: p.veh >= 0 ? -99 : p.y, z: p.z, yaw: p.yaw, v: p.spd, r: .35, l: .4 }); for (const v of S.veh) if (v.mode === 'free') l.push({ id: v.id, x: v.x, y: v.y, z: v.z, yaw: v.yaw, v: 0, r: .95, l: v.len / 2 });
-    const o = l[0]; if (o.id >= 0 && Math.abs(o.v) > 1.5) { const s = -Math.sin(o.yaw), c = -Math.cos(o.yaw), d = Math.sign(o.v); for (const q of S.people) { if (!q.vis || q.veh >= 0 || q.lift >= 0 || Math.abs(q.y - o.y) > 1.6) continue; const dx = q.x - o.x, dz = q.z - o.z; if (dx * dx + dz * dz > 100) continue; const f = (dx * s + dz * c) * d, r = dx * -c + dz * s, w = o.r + .55; if (f > -o.l && f < o.l + Math.abs(o.v) * .55 && Math.abs(r) < w) { const k = (r >= 0 ? 1 : -1) * Math.min(w - Math.abs(r) + .05, .55); q.x += -c * k; q.z += s * k; q.fright = this.S.t; } } } }
+    const o = l[0]; if (o.id >= 0 && Math.abs(o.v) > 1.5) { const s = -Math.sin(o.yaw), c = -Math.cos(o.yaw), d = Math.sign(o.v); for (const q of S.people) { if (!q.vis || q.veh >= 0 || q.lift >= 0 || Math.abs(q.y - o.y) > 1.6) continue; const dx = q.x - o.x, dz = q.z - o.z; if (dx * dx + dz * dz > 100) continue; const f = (dx * s + dz * c) * d, r = dx * -c + dz * s, w = o.r + .55; if (f > -o.l && f < o.l + Math.abs(o.v) * .55 && Math.abs(r) < w) { const k = (r >= 0 ? 1 : -1) * Math.min(w - Math.abs(r) + .05, .55); q.x += -c * k; q.z += s * k; q.fright = this.S.t; if (o.id === p.veh && Math.abs(r) < o.r + .32 && Math.abs(o.v) > 2.5 && this.S.t - (q.ouch || -999) > 90) { q.ouch = this.S.t; remember(this, q, 'bump'); this.emit({ type: 'bumped', id: q.id, name: q.short || q.name }); } } } } }
   doorsStep(dt) { const T = this.doorT, S = this.S; for (let i = 0; i < T.length; i++) if (T[i] > 0) T[i] -= dt; if (S.k % 3 === 0) { const p = S.player, D = this.city.map.doors || []; if (p.veh < 0) for (let i = 0; i < D.length; i++) { const d = D[i]; if (d.kind !== 'lift' && Math.abs(d.x - p.x) < 2.6 && Math.abs(d.z - p.z) < 2.6 && Math.abs(d.y - p.y) < 2) T[i] = 1; } } }
   // ---- lorries from outside ----
   truck(T, dt) {
@@ -134,7 +136,7 @@ export class Sim {
   }
   board() { const o = []; for (const s of this.transit.stations) for (const dir of [-1, 1]) { let b = 999; for (const t of this.S.trains) if (t.st !== 'off' && t.dir === dir) { const d = (s.x - t.x) * dir; if (d > -2) b = Math.min(b, d / 13 + (t.st === 'stop' && t.stn !== s.i ? 14 : 0)); } o.push({ station: s.name, dir: dir > 0 ? 'east' : 'west', min: b < 900 ? Math.round(b) : null }); } return o; }
   info() { const S = this.S, c = this.city, byKey = {}; for (const p of S.people) if (p.key) byKey[p.key] = p.id; return { people: S.people.map(p => ({ id: p.id, key: p.key, name: p.name, short: p.short, age: p.age, sex: p.sex, role: p.role, seed: p.seed, home: p.home, flat: p.flat, job: p.jobName })), vehicles: S.veh.map(v => ({ id: v.id, kind: v.kind, owner: v.owner, colour: v.colour })), byKey, playerCar: S.playerCar, vans: S.vans.map(v => v.v), cabs: S.cabs.map(c => c.v), buses: S.buses.map(b => b.v), trains: S.trains.map(t => t.cars), buildings: c.b.length, resume: this.player.resume || null }; }
-  save() { this.S.rng = this.R.s; this.S.sig = this.sig; return JSON.stringify(this.S, q3); }
+  save() { this.S.rng = this.R.s; this.S.sig = this.sig; return pack(this.S); }
   /** bring the town to life before the player arrives */
   warm(until = 480) { const d = this.S.day; while (this.min < until && this.S.day === d) this.tick(); this.events.length = 0; }
 }

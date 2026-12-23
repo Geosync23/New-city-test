@@ -6,6 +6,6 @@
     "start": "node serve.mjs",
     "worker": "node tools/bundle.mjs",
     "prepare": "node tools/bundle.mjs --install",
-    "test": "node test/world/map.test.mjs && node test/sim/days.test.mjs && node test/sim/hold.test.mjs && node test/sim/town.test.mjs && node test/sim/player.test.mjs && node test/sim/street.test.mjs && node test/sim/bundle.test.mjs"
+    "test": "node test/world/map.test.mjs && node test/sim/days.test.mjs && node test/sim/hold.test.mjs && node test/sim/town.test.mjs && node test/sim/player.test.mjs && node test/sim/street.test.mjs && node test/sim/doors.test.mjs && node test/sim/memory.test.mjs && node test/sim/bundle.test.mjs"
   }
 }

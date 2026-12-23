@@ -1,10 +1,12 @@
 // What people say. Always built from what is really going on in their life right now.
 import { clock } from './life.js';
 import { PROD } from './const.js';
+import { top, phrase, view as youView } from './memory.js';
 const low = s => s ? s[0].toLowerCase() + s.slice(1) : s;
 export function mood(p) { const n = p.needs, m = (n.food + n.energy + n.fun + n.social + n.hygiene * .5) / 4.5; return Math.max(0, Math.min(1, m)); }
 export const moodWord = m => m > .8 ? 'happy' : m > .62 ? 'content' : m > .45 ? 'a little tired' : 'grumpy';
 export function line(sim, p, level = 0) {
+  { const f = top(p); if (f && p.you.s !== f.kind + sim.S.day && (f.from == null || sim.R.chance(.7))) { p.you.s = f.kind + sim.S.day; return phrase(sim, p, f); } }
   const S = sim.S, R = sim.R, n = p.needs, t = S.th, l = [], add = (w, s) => l.push([w * (.6 + R.f()), s]), h = S.homes[p.hh], m = sim.min;
   if (p.doing?.startsWith('Chatting')) add(1, 'Oh, we were just catching up.'); if (n.food < .35) add(2, R.pick(['I could eat a whole market stall right now.', 'Is that soup I smell? Please say it is soup.'])); if (n.energy < .3) add(2, 'I have been on my feet since ' + clock(p.wake) + '. My shoes have opinions.');
   if (p.on && p.jobName) add(1.6, R.pick([`Can't chat long, I'm on until ${clock(p.shift[1])}.`, `Being a ${p.jobName} is mostly walking, honestly.`])); if (p.ticket === S.day) add(2.2, `I have a ticket for the Aurelia tonight. ${t?.sold || 0} seats are gone already.`); if (p.memory.some(x => x.startsWith('Saw the show'))) add(1.2, 'The bit with the lanterns? I may have cried. A little. Into my scarf.'); const so = p.memory.find(x => x.includes('sold out')); if (so) add(1.3, `${so.split(' was')[0]}, sold out! I walked all the way for it.`);
@@ -15,5 +17,5 @@ export function line(sim, p, level = 0) {
 }
 export function next(sim, p) { const m = sim.min / 60, S = sim.S; if (p.on) return `Work until ${clock(p.shift[1])}, then free`; if (p.ticket === S.day) return 'The show at half past seven'; if (p.shift && m < p.shift[0] && p.job) return `Work from ${clock(p.shift[0])}`; if (m > p.bed - 1.5) return 'Off to bed soon'; return 'No plans yet'; }
 export function person(sim, p) {
-  const c = sim.city, S = sim.S, m = mood(p), f = S.player.friends[p.id], b = p.home >= 0 ? c.b[p.home] : null; return { id: p.id, key: p.key, name: p.name, age: p.age, job: p.jobName, role: p.role, home: b ? b.address || b.name : 'the coast', floor: p.floor, doing: p.asleep ? 'Sleeping' : p.doing, why: p.why, next: next(sim, p), mood: m, moodWord: moodWord(m), needs: { ...p.needs }, money: Math.round(p.money), taste: p.taste, ties: p.ties.map(([id, kind]) => ({ id, name: S.people[id].name, kind })), memory: [...p.memory], level: f || 0, line: line(sim, p, f || 0) };
+  const c = sim.city, S = sim.S, m = mood(p), f = S.player.friends[p.id], b = p.home >= 0 ? c.b[p.home] : null; return { id: p.id, key: p.key, name: p.name, age: p.age, job: p.jobName, role: p.role, home: b ? b.address || b.name : 'the coast', floor: p.floor, doing: p.asleep ? 'Sleeping' : p.doing, why: p.why, next: next(sim, p), mood: m, moodWord: moodWord(m), needs: { ...p.needs }, money: Math.round(p.money), taste: p.taste, ties: p.ties.map(([id, kind]) => ({ id, name: S.people[id].name, kind })), memory: [...p.memory], you: youView(sim, p), level: f || 0, line: line(sim, p, f || 0) };
 }
