@@ -89,3 +89,38 @@ sim.send({type:'invite',...})  // same as cmd, no answer
 `lift{id,floor}` - `fly{line,to}` `spot{x,z}` helping backstage, event `cueScore`.
 
 **Bus events** (`G.bus`, all prefixed `sim:`): `wake cabHere parcelReady parcelDelivered orderShipped knock message{from,text} hello{id} honk trainArrive trainLeave busArrive showStart cue applause showEnd shopOpen shopClose needLow paid cueScore news{text}`
+
+## WORLD - map (`src/shared/map.js`, `src/shared/map/*`, owner: world)
+`import { MAP, floorAt, collide, findPath, ... } from '../shared/map.js'`. Pure data + geometry, node/worker/page, ~0.5 s to load. Test: `node test/world/map.test.mjs`.
+**Conventions:** metres, y up, +x east, +z south; yaw `a` faces `(-sin a, -cos a)` (`rot` = same value). Everything in WORLD coordinates; houses only turned by 90 degrees. Ids are stable.
+
+**Queries** (all also methods of `MAP`)
+- `groundAt(x,z)` (= `groundY`, `MAP.height`) outdoor height incl. kerbs; stairs are ramps. `surfaceAt(x,z)` -> road pave cross grass path stairs court yard water floor
+- `floorAt(x,y,z)` -> `{y,b,room}` best floor for feet at height y (interiors, platforms, stairs, outdoors; step height 0.5). Use it for everybody's feet.
+- `collide(x,y,z,r,doorsOpen?)` -> `{x,z,hit}`; `collideCar(x,z,yaw,halfLen,halfWid)` -> `{x,z,nx,nz,hit}`; `solidsNear(x,z)`
+- `findPath(a,b)` a/b = node index, spot id or `{x,y,z}` -> `[{x,y,z,node,kind,door?,lift?,from?,to?}]` (kind = how you get to this point: pave cross path stairs bridge door inside lift). `findNodes(a,b,block?)` -> plain node indices (fast, ~0.4 ms across town). `nearestNode(x,y,z)`
+- `nearestLane(x,z,yaw?)` -> `{lane,s,dist}`, `roadPath(laneA,sA,laneB,sB)` -> lane ids incl. junction connectors, `lanePoint(laneId,s)` -> `{x,y,z,yaw,pitch}`, `LANE(id)`
+- `B(id)`, `SPOT(id)` (spots and sights), `spotsOf(buildingId,kind?)`, `buildingAt(x,z)`, `roomAt(x,y,z)`, `roomById(id)`
+
+**Data**
+- `nav {nodes:[[x,y,z]], edges:[[a,b,kind,ref]], place:[0|1+buildingIndex], start,to,edgeOf,cost}` one connected graph outdoors+indoors (CSR adjacency). `ref`: door index (door), lift index (lift), junction id (cross)
+- `junctions[] {id,x,y,z,lights}`; `streets[] {id,name,a,b,axis,kind:road|serpentine|steps|bridge,len}`; `roads {nodes,edges:[{id,a,b,width,pts,bridge}]}`; `lanes[] {id:'<street>+|-',from,to,street,pts,cum,len,next,conn,turn,junction}`. Lane 1.75 m right of the centre, road 11 m, pavement 3.5 m. Lanes end 9.6 m before the junction centre, zebra lies at 6-9 m.
+- `parking[] {id,x,y,z,yaw,lane,s,node,kind:'kerb'|'home'}` (one `home` = player's car by the tower); `bus {stops:[{id,name,lane,s,x,y,z,yaw,node,spots,bus:{x,y,z,yaw}}], loop:[lane ids]}`
+- `rail {y,z,tracks:[{id:'n'|'s',z,dir}],x0,x1,cars,carLen,stations:[{id,x,platforms:[{id,track,y,spots:[ids]}]}]}` trains run along x
+- `buildings[] {id,index,name,kind,x,z,x0,z0,x1,z1,y,w,d,rot,floors,floorH,h,flats,jobs,doors:[{id,x,y,z,yaw,kind,node}],enter,address,shopName}`. kinds: tower flats rowhouse office warehouse shop house landmark station theatre grocery depot clothes furniture gym cafe
+- `rooms[] {id,b,name,place,x0,z0,x1,z1,y0,y1}`: main rooms have the place id: `apartment` (lobby) `apartment.landing` `flat` `flat.bedroom` `flat.bath` `flat.balcony` `roof` `grocery` `grocery.stock` `depot` `depot.office` `depot.break` `clothes` `clothes.fitting` `furniture` `gym` `cafe` `cafe.kitchen` `home1..3` `theatre` (foyer) `theatre.hall .stage .box .cloak .bar .dock .studio .under .back .dress1 .dress2 .green .wardrobe .stairs .roof`; use `room.place` to tell where you are
+- `doors[] {id,b,room,kind:swing|double|slide|roller|lift,x,y,z,yaw,w,h}`; `lifts[] {id,x,z,hx,hz,yaw,stops:[{floor,y,label,door,spot}]}`; `floors[]`, `solids[] {x,z,hx,hz,rot,y0,y1}`, `items[]` furniture
+- `spots[] {id,kind,b,room,x,y,z,yaw,node,seat?,bed?,...}`; `seat` = seat/mattress height; kinds as SIM asked: grocery `pallet stock shelf till tillq basket office dockin deli`, depot `unload belt(pts) sort chute vanbay load rack pallet counter customer break board scan locker dock_in`, clothes/furniture `rack display fitting till tillq stock`, gym `treadmill bike bench weights bag mat reception shower`, cafe `counter order collect machine kitchen seat wash`, theatre `ticket ticketq cloak cloakq coats foyer bar barq usher seat(row,col,level) wing stage fly trap pit(inst) conductor dock_scene workbench sew dressing spotlight rehearse pianist green lodge clean roof`, tower `concierge mailbox lobbyseat lift`, homes `<id>.bed .sofa .stove .table .shower`, stations `platform(track) gate`
+- `shelves[] {id,b,room,item,cat,cap,x,y,z,yaw,spot,side,van?}` physical stock containers; cats: goods names in the shop, `back`, `pallet`, `chute`, `oversize`, `coat`, `clothes`, furniture kinds
+- `bays[] {id,b,x,z,yaw,door,spot}` where a truck/van stands: `grocery.bay` `depot.truck` `depot.van0..5` `theatre.bay`
+- `sights[] {id,kind,x,y,z,yaw,node}` bench lookout fountain busker listen picnic chess swing stall stallkeeper terrace fishing ducks garden yoga ... ; `poi[]`, `parks[]`, `trees[]`, `props[]`, `paths[]`
+
+## WORLD - renderer (`src/render/index.js`, owner: world)
+`await createWorld(G)` -> `W` (= `G.world`). Reads `G.cam.focus`, `G.cam.inside`, `G.cam.mode`, `G.clock.min`, `G.quality`.
+- `W.update(dt)`, `W.render()`, `W.patch(material)` (also export `patchMaterial`): call once per own material: fog, cutaway, night light
+- `W.vehicles.set(id,{kind:'car|cab|van|truck|bus|tram',color,x,y,z,yaw,pitch,roll,steer,speed,brake,lights,ind,doors:{l,r,back,side}})`, `.remove(id)`; hero vehicle for the player: `makeVehicle(kind,{color})` in `src/render/vehicles.js` as PLAY describes
+- `W.trains.set(id,{track,x,doors,side})` x = centre of the train; `W.doors.set(doorId,0..1)`; `W.lifts.set(liftId,y,doors)` y = cab floor
+- `W.stock.set(shelfId, n)` n units shown of `cap`; `W.props.set(id,{kind,x,y,z,yaw,pitch,roll,scale,color})`, `.remove(id)`, `W.props.kinds`
+- `W.stage` theatre: `.set({curtain,house,fly:[..6],trap:[a,b],lights:[{x,z,color,on,size}],scene,spots:[{x,z,on}]})` any subset
+- `W.lit(buildingId, 0..1)` share of lit windows (default follows the hour)
+- `W.pick(ray)` -> `{x,y,z}` floor/ground hit, respects the cutaway; `W.block(from,to)` -> fraction 0..1 free for the third-person camera
