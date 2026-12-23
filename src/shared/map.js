@@ -52,6 +52,7 @@ for (const p of O.props) {
   else if (p.solid === 'stall') D.solids.push({ x: p.x, z: p.z, hx: 1.5, hz: 0.7, rot: p.yaw, y0: p.y - 1, y1: p.y + 2.4, prop: p.kind });
   else if (p.solid === 'box') sq(p.kind === 'playground' ? 1.6 : 0.45);
   else if (p.solid === 'pavilion') for (const a of [0.785, 2.356, 3.927, 5.498]) solidRect({ x0: p.x + Math.cos(a) * 4 - 0.2, x1: p.x + Math.cos(a) * 4 + 0.2, z0: p.z + Math.sin(a) * 4 - 0.2, z1: p.z + Math.sin(a) * 4 + 0.2 }, p.y - 1, p.y + 4, { prop: 'pavilion' });
+  else if (p.front || ['poster_column', 'newsbox', 'phonebox', 'crates_small', 'planter_box'].includes(p.kind)) { if (!['cat_sit', 'hopscotch', 'pots'].includes(p.kind)) sq(p.kind === 'cafe_set' ? 0.34 : 0.3); }
   else if (['bin', 'hydrant', 'postbox', 'telescope', 'planter_tree'].includes(p.kind)) sq(p.kind === 'planter_tree' ? 0.7 : 0.25);
 }
 // columns of the elevated railway on the kerbs

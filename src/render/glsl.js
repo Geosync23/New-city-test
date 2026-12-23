@@ -9,7 +9,7 @@ export const U = {
   uFogCol: col(), uFogSun: col(), uFog: v4(150, 900, 0.0, 1), uFocus: v3(),
   uFar: { value: null }, uFarM: { value: new THREE.Matrix4() }, uFarOn: { value: 0 }, uNear: { value: null }, uNearM: { value: new THREE.Matrix4() }, uNearOn: { value: 0 },
   uLamp: { value: null }, uLampK: { value: 0 }, uLampC: { value: new THREE.Color(1.0, 0.62, 0.28) }, uIn: { value: new THREE.Color(1.0, 0.80, 0.58) }, uInK: { value: 1.0 },
-  uBld: { value: null },
+  uBld: { value: null }, uBelt: { value: 0 },
   uCutR: v4(0, 0, 0, 0), uCutY: v4(0, 0, 0, 0), uPivot: v3(), uCone: { value: 0 }, uCamH: { value: new THREE.Vector2(0.7, 0.7) }, uHall: v4(1, 0, 0, 0), uStage: { value: new THREE.Color(1, 0.85, 0.62) },
 };
 export const pick = (...n) => Object.fromEntries(n.map(k => [k, U[k]]));
@@ -65,7 +65,7 @@ vec3 dlRoomLight(vec3 wp, vec3 n, vec3 v, float gloss){ vec3 l = normalize(vec3(
   // the auditorium has its own light: house lights and the glow of the stage. uHall: house 0..1, stage 0..1
   if(wp.x > -13.2 && wp.x < 11.2 && wp.z > -22.1 && wp.z < 8.5 && wp.y > 4.0 && wp.y < 23.5){ float st = wp.z < -7.9 ? 1.25 : 0.55*exp(-(wp.z+7.9)*0.10)*(0.45+0.55*max(-n.z,0.0)+0.25*max(n.y,0.0)); return uIn*uInK*g*mix(0.10,1.0,uHall.x)*(wp.z < -7.9 ? mix(0.55,1.0,uHall.x) : 1.0) + uStage*uHall.y*st*(0.75+0.25*n.y+0.2*max(n.z,0.0)); }
   return uIn*uInK*g; }
-vec3 dlLampLight(vec4 t, vec3 wp, vec3 n){ float h = wp.y - t.g; return uLampC*(t.r*smoothstep(8.5,1.5,h)*(0.55+0.45*n.y) + t.a*smoothstep(4.2,0.6,h)*0.8)*uLampK; }
+vec3 dlLampLight(vec4 t, vec3 wp, vec3 n){ float h = wp.y - t.g; float pool = t.r*t.r/(0.55+t.r)*1.15; return mix(uLampC, vec3(1.0,0.78,0.50), clamp(pool*0.55,0.0,1.0))*(pool*smoothstep(8.5,1.5,h)*(0.55+0.45*n.y) + t.a*smoothstep(4.2,0.6,h)*0.8)*uLampK; }
 `;
 /** cutaway. uCutR: house rectangle, uCutY: floor, ceiling cut, strength, wall height left standing. flag 1 = wall or facade */
 export const CUT = /* glsl */`

@@ -55,24 +55,23 @@ export function cornice(b, x0, x1, y, trim, big = 1, dent = true) {
   b.box(m, y - 0.75 * big, 0.06, W + 0.12, 0.16, 0.12, 'ZYyxX'); b.box(m, y - 0.22 * big, 0.24 * big, W + 0.48 * big, 0.22 * big, 0.48 * big, 'ZYyxX'); b.box(m, y - 0.4 * big, 0.13 * big, W + 0.26 * big, 0.18 * big, 0.26 * big, 'ZYyxX');
   if (dent) { const n = Math.floor(W / 0.62); b.ao = 0.85; for (let i = 0; i < n; i++) b.box(x0 + (i + 0.5) * W / n, y - 0.6 * big, 0.1, 0.2, 0.22 * big, 0.2, 'ZxX'); b.ao = 1; }
 }
+const TRADE = { Bakery: [0x8a4a2c, 0xe0a84a], Books: [0x24413f, 0xe8d9b8], Flowers: [0x3f6b4a, 0xf0b8b0], Barber: [0x35486a, 0xf0e2c0], Records: [0x3a2c4a, 0xffb35c], Pharmacy: [0xe8dcc4, 0x3f8a5a], Noodles: [0x9a2f28, 0xffd98a], Bicycles: [0x2f6b7a, 0xf3ede0], Clocks: [0x4a3222, 0xe0b552], 'Tea House': [0x5f7a5a, 0xf6ead0] };
+/** ground floor of a shop: door in the middle where people really go in, a window on each side, painted name, awning */
 export function shopfront(b, r, x0, x1, h, o) {
-  const W = x1 - x0, n = Math.max(1, Math.round(W / 5.2)), sw = W / n;
-  for (let i = 0; i < n; i++) {
-    const p = x0 + i * sw, q = p + sw, colr = pickOne(r, [0x24413f, 0x5a2a25, 0x2e3440, 0x6b4a2b, 0xd8cdb6, 0x30503a]), door = r() < 0.5 ? p + 0.9 : q - 0.9, H = h - 0.95;
-    b.col(colr, C.MATTE);
-    b.box(p + 0.16, 0, 0.04, 0.32, h - 0.1, 0.2, 'ZxX'); b.box(q - 0.16, 0, 0.04, 0.32, h - 0.1, 0.2, 'ZxX');
-    b.box((p + q) / 2, 0, 0.0, sw, 0.5, 0.12, 'ZY'); b.box((p + q) / 2, H, 0.06, sw, 0.75, 0.24, 'ZYyxX');
-    b.col(pickOne(r, [0xf0e2c0, 0xe8b04a, 0xf3ede0]), C.MATTE); let lx = p + sw * 0.28; while (lx < p + sw * 0.72) { const w = 0.16 + r() * 0.18; b.box(lx, H + 0.2, 0.2, w, 0.3 + (r() < 0.3 ? 0.08 : 0), 0.04, 'ZYxX'); lx += w + 0.12; }
-    b.col(colr, C.SHOP); b.quad([p + 0.3, 0.5, -0.12], [q - 0.3, 0.5, -0.12], [q - 0.3, H, -0.12], [p + 0.3, H, -0.12], [i * 3 + 0.002, 0.002, i * 3 + Math.round(sw / 2.2) - 0.002, 0.998]);
-    b.col(colr, C.SHOP); b.quad([door - 0.5, 0.03, 0.08], [door + 0.5, 0.03, 0.08], [door + 0.5, 2.35, 0.08], [door - 0.5, 2.35, 0.08], [i * 3 + 7.002, 0.002, i * 3 + 7.998, 0.998]);
-    if (r() < 0.8) awning(b, p + 0.25, q - 0.25, H - 0.05, 1.35 + r() * 0.4, pickOne(r, AWN));
-  }
+  const W = x1 - x0, H = h - 0.95, t = TRADE[o.trade], colr = t ? t[0] : pickOne(r, [0x24413f, 0x5a2a25, 0x2e3440, 0x6b4a2b, 0x30503a]), ink = t ? t[1] : 0xe8dcc4, D = 0.95, base = 0.5; b.col(colr, C.MATTE);
+  const panes = []; for (const s of [-1, 1]) { const a = s < 0 ? x0 : D, e = s < 0 ? -D : x1, n = Math.max(1, Math.round((e - a) / 3.4)); for (let k = 0; k < n; k++) panes.push([a + (e - a) * k / n, a + (e - a) * (k + 1) / n]); }
+  b.box((x0 + x1) / 2, H, 0.07, W, 0.78, 0.26, 'ZYyxX'); b.box((x0 + x1) / 2, H + 0.78, 0.12, W, 0.1, 0.36, 'ZYyxX'); b.box((x0 + x1) / 2, H - 0.07, 0.12, W, 0.07, 0.32, 'ZYyxX');
+  panes.forEach(([p, q], i) => { b.col(colr, C.MATTE); for (const [x, w] of [[p + 0.1, 0.2], [q - 0.1, 0.2]]) { b.box(x, 0, 0.05, w, H, 0.2, 'ZxX'); b.box(x, 0, 0.08, w + 0.08, 0.3, 0.26, 'ZxXY'); } b.box((p + q) / 2, 0, 0.0, q - p, base, 0.12, 'ZY'); b.col(colr, C.WOOD, 0.8).box((p + q) / 2, 0.1, 0.06, q - p - 0.6, base - 0.2, 0.04, 'ZYyxX'); b.col(0xcdbb98, C.STONE).box((p + q) / 2, base, 0.02, q - p - 0.3, 0.05, 0.22, 'ZY'); b.col(colr, C.SHOP); b.quad([p + 0.2, base + 0.05, -0.1], [q - 0.2, base + 0.05, -0.1], [q - 0.2, H, -0.1], [p + 0.2, H, -0.1], [i * 3 + 0.002, 0.002, i * 3 + Math.max(1, Math.round((q - p) / 2.2)) - 0.002, 0.998]); });
+  // recessed door with fanlight and step
+  b.col(colr, C.MATTE); for (const s of [-1, 1]) b.quad(...(s < 0 ? [[-D, 0, 0.05], [-D, 0, -0.5], [-D, H, -0.5], [-D, H, 0.05]] : [[D, 0, -0.5], [D, 0, 0.05], [D, H, 0.05], [D, H, -0.5]])); b.quad([-D, H, -0.5], [D, H, -0.5], [D, H, 0.05], [-D, H, 0.05]); b.quad([-D, 2.35, -0.5], [D, 2.35, -0.5], [D, 2.5, -0.5], [-D, 2.5, -0.5]); b.col(colr, C.SHOP).quad([-D, 2.5, -0.5], [D, 2.5, -0.5], [D, H, -0.5], [-D, H, -0.5], [31.01, 0.7, 31.99, 0.998]); b.quad([-0.72, 0.5, -0.49], [0.72, 0.5, -0.49], [0.72, 2.3, -0.49], [-0.72, 2.3, -0.49], [33.01, 0.2, 33.99, 0.95]); b.col(colr, C.WOOD, 1.15); b.box(0, 0, -0.5, 1.9, 0.5, 0.06, 'Z'); for (const x of [-0.84, 0.84]) b.box(x, 0.5, -0.5, 0.24, 1.85, 0.06, 'Z'); b.col(0xc9a24a, C.METAL).box(0.55, 1.0, -0.44, 0.05, 0.36, 0.05, 'xXyYZ'); b.col(0xcdbb98, C.STONE).ground(-D, -0.5, D, 0.3, 0.03); b.box(0, 0, 0.2, 2 * D, 0.03, 0.2, 'Z');
+  if (o.name) { const s = Math.min(0.5, (W - 1.6) / (o.name.length * 0.66)); o.letters(b, o.name.toUpperCase(), 0, H + 0.39 - s / 2, 0.21, s, ink, C.SCREEN, true); b.col(ink, C.MATTE); for (const y of [H + 0.06, H + 0.7]) b.box(0, y, 0.205, W - 0.5, 0.025, 0.01, 'Z'); }
+  const aw = pickOne(r, AWN); if (r() < 0.85) { const d = 1.25 + r() * 0.35; awning(b, x0 + 0.25, x1 - 0.25, H - 0.08, d, aw); }
 }
 export function awning(b, x0, x1, y, d, colr) {
-  const s = 0.62, z0 = 0.12; b.col(colr, C.CLOTH);
+  const s = 0.62, z0 = 0.12, fl = b.bld[1]; b.bld[1] = 3; b.col(colr, C.CLOTH);
   b.quad([x0, y - s, z0 + d], [x1, y - s, z0 + d], [x1, y, z0], [x0, y, z0], [x0, 0, x1, d]); b.ao = 0.5; b.quad([x1, y - s, z0 + d], [x0, y - s, z0 + d], [x0, y, z0], [x1, y, z0], [x1, 0, x0, d]); b.ao = 1;
   b.quad([x0, y - s - 0.26, z0 + d], [x1, y - s - 0.26, z0 + d], [x1, y - s, z0 + d], [x0, y - s, z0 + d], [x0, 0, x1, 0.2]);
-  b.tri([x0, y - s, z0 + d], [x0, y, z0], [x0, y - s, z0]); b.tri([x1, y - s, z0], [x1, y, z0], [x1, y - s, z0 + d]);
+  b.tri([x0, y - s, z0 + d], [x0, y, z0], [x0, y - s, z0]); b.tri([x1, y - s, z0], [x1, y, z0], [x1, y - s, z0 + d]); b.bld[1] = fl;
 }
 export function fireEscape(b, x, y0, floors, fh) {
   b.col(0x2a2c2d, C.METAL); const w = 3.4, d = 1.15;
@@ -122,7 +121,7 @@ export function building(b, r, o) {
     b.push(x, 0, z, a); const x0 = -fw / 2, x1 = fw / 2, front = k === 'f' || (o.corner && k === o.corner);
     if (!sides.includes(k)) { b.col(fo.wall, fo.code).quad([x0, 0, 0], [x1, 0, 0], [x1, H, 0], [x0, H, 0]); }
     else {
-      if (front && o.shop) { shopfront(b, r, x0, x1, gh, fo); }
+      if (front && o.shop) { shopfront(b, r, x0, x1, gh, { ...fo, trade: o.trade, name: o.name, letters: o.letters }); }
       else { facade(b, r, x0, x1, 0, 1, gh, { ...fo, balcony: 0, band: 0, wh: 2.0, sill: 1.0 });
         if (front) { b.col(trim, C.STONE).box(0, 0, 0.35, 2.0, 0.45, 0.7); b.box(0, 0, 0.55, 2.4, 0.22, 1.1); b.box(-0.85, 0.45, 0.12, 0.3, 2.5, 0.24); b.box(0.85, 0.45, 0.12, 0.3, 2.5, 0.24); b.box(0, 2.95, 0.2, 2.3, 0.3, 0.4, 'xXzZYy'); b.col(pickOne(r, [0x7a2e24, 0x274d4a, 0x3b3f4a]), C.WOOD).box(0, 0.45, 0.06, 1.4, 2.5, 0.12, 'ZxXY'); } }
       if (front) { b.col(trim, C.STONE).box(0, gh - 0.14, 0.09, fw + 0.18, 0.24, 0.18, 'xXZYy'); }

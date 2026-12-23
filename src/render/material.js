@@ -79,7 +79,7 @@ const FRAG = /* glsl */`
   else if(m==8){ vec4 f = texture2D(uAgg, q*0.33); col = base*(0.80+0.36*nL.g)*(0.86+0.26*nS.a)*(0.93+0.14*f.b);
     float cr = 1.0-smoothstep(0.012,0.035, texture2D(uCrack, q*0.036).r); col *= 1.0-0.38*cr*smoothstep(0.4,0.7,nL.b);
     float pt = smoothstep(0.66,0.665, texture2D(uNoise, floor(q/vec2(3.1,2.3))*0.137).b); col *= 1.0-0.16*pt; ro = 0.86-0.12*nL.r; }
-  else if(m==9){ vec2 t = floor(q/1.15); col = base*(0.88+0.17*dlHash2(t))*(0.86+0.2*nL.r)*(0.93+0.12*nS.g); col *= 1.0-0.36*max(dlLine(q.x,1.15,0.018),dlLine(q.y,1.15,0.018)); }
+  else if(m==9){ vec2 t = floor(q/1.15); float ts = dlHash2(t+3.7); vec3 slab = ts > 0.93 ? vec3(0.80,0.78,0.80) : ts < 0.06 ? vec3(1.10,1.0,0.88) : vec3(1.0); col = base*slab*(0.86+0.20*dlHash2(t))*(0.86+0.2*nL.r)*(0.93+0.12*nS.g); col *= 1.0-0.36*max(dlLine(q.x,1.15,0.018),dlLine(q.y,1.15,0.018)); }
   else if(m==10){ float s = texture2D(uNoise,q*0.9).b, s2 = texture2D(uNoise,q*0.13).g; col = base*(0.62+0.75*s)*(0.72+0.42*nL.r+0.16*s2); col = mix(col, col*vec3(1.35,1.12,0.6), smoothstep(0.5,0.8,nL.g)*0.55); bump=(nS.gb-0.5)*1.2;
     float fl = step(0.80, dlHash2(floor(q*3.0)))*smoothstep(0.55,0.75,s2)*step(length(fract(q*3.0)-0.5),0.20)*smoothstep(34.0,16.0,dist); col = mix(col, mix(vec3(0.75,0.52,0.10),vec3(0.75,0.70,0.62),step(0.5,dlHash2(floor(q*3.0)+7.0))), fl); }
   else if(m==11){ vec4 a2 = texture2D(uAgg, uv*0.6); float p = smoothstep(0.40,0.60,nL.r); col = base*mix(0.62*(0.9+0.2*nS.g), 0.82+0.45*a2.b*a2.a, p); col *= 1.0-0.3*(1.0-p)*dlLine(uv.x,1.4,0.015); }
@@ -101,15 +101,18 @@ const FRAG = /* glsl */`
   else if(m==27){ float c = abs(sin(uv.x*9.0)); col = base*(0.45+0.75*c); ro = 0.9; }  // curtain folds
   else if(m==28){ refl = 1.0; ro = 0.05; col = vec3(0.05,0.06,0.06); em = inn*uIn*(0.16+0.16*smoothstep(0.02,0.0,abs(fract((uv.x+uv.y*0.5)*0.45)-0.5)-0.16)*0.6+0.05*sin(uv.y*1.7)); } // mirror
   else if(m==29){ em = base*1.15; }  // screens, signs always on
+  else if(m==33){ float u = uv.x - uBelt; float sl = fract(u/0.42); col = base*(0.75+0.35*nS.g)*(1.0-0.55*(1.0-smoothstep(0.0,0.05,min(sl,1.0-sl)))); if(fract(u/2.1) < 0.045) col = vec3(0.70,0.50,0.10); if(abs(uv.y-0.44)>0.41) col *= 0.6; ro = 0.6; } // conveyor
   else if(m==30){ float b = smoothstep(0.35,0.5,texture2D(uNoise, uv*0.35).r); col = base*(0.6+0.6*b)*(0.8+0.4*nS.b); bump=(nS.gb-0.5)*1.6; } // rock
   else if(m==31){ vec2 b = vec2(uv.x/1.1, uv.y/0.42); float row = floor(b.y); b.x += 0.5*mod(row,2.0)+0.2*dlHash(row); col = base*(0.78+0.36*dlHash2(vec2(floor(b.x),row)))*(0.8+0.36*nS.g)*(0.85+0.25*nL.r); col *= 1.0-0.5*max(dlLine(b.x*1.1,1.1,0.02), dlLine(uv.y,0.42,0.02)); float ms = smoothstep(0.55,0.75,texture2D(uNoise, uv*0.12+0.4).g); col = mix(col, col*vec3(0.75,1.0,0.55), ms*0.5); } // ashlar with moss
   else { col = base*(0.92+0.13*nS.g); }
+  if(m==9 || m==8 || m==10){ // fallen leaves close by
+    if(dist < 26.0){ vec2 lq = dlW.xz*1.7; vec2 li = floor(lq), lf = fract(lq)-0.5; float lh = dlHash2(li+11.0), dens = smoothstep(0.42,0.80,texture2D(uNoise, dlW.xz*0.031).r); if(lh < 0.05+0.30*dens){ float la = lh*400.0, ca = cos(la), sa = sin(la); vec2 lo = lf-(vec2(dlHash(lh*77.0),dlHash(lh*31.0))-0.5)*0.6; lo = vec2(lo.x*ca-lo.y*sa, lo.x*sa+lo.y*ca)*vec2(9.0,15.0); float lm = 1.0-smoothstep(0.8,1.0,length(lo)+0.25*abs(lo.y)); col = mix(col, (dlHash(lh*19.0) < 0.5 ? vec3(0.62,0.30,0.05) : vec3(0.50,0.14,0.04))*(0.8+0.4*lo.x), lm*0.92*smoothstep(26.0,18.0,dist)); } } }
   if(!gl_FrontFacing && m!=12 && m!=4 && m!=27){ col = vec3(0.0); em = vec3(0.15,0.115,0.085)*mix(1.0,0.4,uNight*(1.0-inn)); refl = 0.0; ao = 0.0; }
   vec3 vdir = normalize(dlW-cameraPosition);
   if(refl>0.0){ vec3 r = reflect(vdir, rN); r.y = abs(r.y); float fz = 0.10+0.90*pow(1.0-max(dot(-vdir,rN),0.0),4.0);
     if(inn > 0.5) em += uIn*0.20*fz*refl; else {
     vec3 sk = dlSky(r, 1.0); float hz = smoothstep(0.02,0.22, r.y + (texture2D(uNoise, vec2(atan(r.x,r.z)*0.9,0.3)).g-0.5)*0.22); sk = mix(mix(vec3(0.20,0.17,0.15),vec3(0.02,0.022,0.035),uNight), sk, hz);
-    em += sk*fz*refl*(m==13?1.0:0.95)*mix(0.35,1.0,ao); if(m==13) em += uLampC*uLampK*tw.r*0.10; } }
+    em += sk*fz*refl*(m==13?1.0:0.95)*mix(0.35,1.0,ao); if(m==13) em += uLampC*uLampK*min(tw.r,1.0)*0.10; } }
   em += col*(inn > 0.5 ? dlRoomLight(dlW, dlNW, vdir, m==5 ? 0.42 : ro < 0.6 ? 0.16 : 0.0)*ao : dlLampLight(tw, dlW, dlNW)*ao);
   dlInn = inn; dlAO = ao; dlRo = ro; dlMe = me; dlEm = em; dlBump = bump; diffuseColor.rgb = col;
 }
@@ -136,11 +139,11 @@ export function makeTownMaterial({ inst = false, cut = true, front = false, mega
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, side: front ? THREE.FrontSide : THREE.DoubleSide }); mat.userData.town = true; if (cut) mat.defines = { ...mat.defines, CUTS: 1 }; mat.shadowSide = THREE.DoubleSide;
   if (inst) mat.defines = { ...mat.defines, INST: 1 };
   mat.onBeforeCompile = s => {
-    Object.assign(s.uniforms, shared(), pick('uAgg', 'uCrack', 'uLit', 'uBld'));
+    Object.assign(s.uniforms, shared(), pick('uAgg', 'uCrack', 'uLit', 'uBld', 'uBelt'));
     s.vertexShader = (mega ? '#undef USE_BATCHING\n#undef USE_BATCHING_COLOR\n' : '') + s.vertexShader.replace('#include <common>', `#include <common>\n${VPARS}`).replace('#include <beginnormal_vertex>', 'dlCity(); vec3 objectNormal = dlN;').replace('#include <begin_vertex>', 'vec3 transformed = dlP;');
     s.fragmentShader = sunHook(s.fragmentShader).replace('dlFar(dlW, dlNW);', 'dlFar(dlW, dlNW)*(1.0-0.6*dlInn);')
       .replace('#include <common>', `#include <common>
-      uniform sampler2D uNoise, uAgg, uCrack, uBld; uniform float uTime, uNight, uLit;
+      uniform sampler2D uNoise, uAgg, uCrack, uBld; uniform float uTime, uNight, uLit, uBelt;
       varying vec3 dlW, dlNW; varying vec4 vCol; varying vec2 vUV; flat varying float vCode, vB, vFlag, vId, vT; float dlAO, dlRo, dlMe, dlInn; vec3 dlEm; vec2 dlBump;
       ${UTIL}${SKY}${FOG}${FAR}${LAMP}${CUT}`)
       .replace('#include <color_fragment>', (cut ? 'if(dlCut(dlW, vFlag)) discard;\n' : '') + FRAG)
