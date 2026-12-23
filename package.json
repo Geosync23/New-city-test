@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "start": "node serve.mjs",
-    "worker": "esbuild src/sim/worker.js --bundle --format=iife --minify --outfile=vendor/sim-worker.js",
+    "worker": "node tools/bundle.mjs",
+    "prepare": "node tools/bundle.mjs --install",
     "test": "node test/world/map.test.mjs && node test/sim/days.test.mjs && node test/sim/player.test.mjs && node test/sim/street.test.mjs && node test/sim/bundle.test.mjs"
   }
 }

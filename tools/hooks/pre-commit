@@ -1,0 +1,3 @@
+#!/bin/sh
+# rebuilds the bundled simulation worker from exactly what is being committed
+exec node tools/bundle.mjs --staged

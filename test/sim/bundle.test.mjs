@@ -1,4 +1,2 @@
 // The bundled worker (used in sandboxed frames) must be built from the current sources. Fix: npm run worker
-import { execFileSync } from 'child_process'; import fs from 'fs'; import { fileURLToPath } from 'url';
-const root = fileURLToPath(new URL('../..', import.meta.url)); const bin = [process.env.ESBUILD, root + 'node_modules/.bin/esbuild', '/home/user/demolition/node_modules/.bin/esbuild'].find(p => p && fs.existsSync(p)); if (!bin) { console.log('esbuild not found (set ESBUILD), nothing checked'); process.exit(2); }
-const now = execFileSync(bin, ['src/sim/worker.js', '--bundle', '--format=iife', '--minify', '--log-level=error'], { cwd: root, maxBuffer: 1 << 26 }).toString(), same = now === fs.readFileSync(root + 'vendor/sim-worker.js', 'utf8'); console.log(same ? '  ok   the bundled worker is up to date' : '  FAIL vendor/sim-worker.js is out of date: npm run worker'); process.exit(same ? 0 : 1);
+import { spawnSync } from 'child_process'; process.exit(spawnSync('node', [new URL('../../tools/bundle.mjs', import.meta.url).pathname, '--check'], { stdio: 'inherit' }).status);

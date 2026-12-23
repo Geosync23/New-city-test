@@ -1,0 +1,3 @@
+#!/bin/sh
+# a commit of single paths leaves the shared index behind: bring the bundle up to date there as well
+unset GIT_INDEX_FILE; git reset -q -- vendor/sim-worker.js 2>/dev/null; exit 0
