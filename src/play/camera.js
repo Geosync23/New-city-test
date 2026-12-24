@@ -3,7 +3,7 @@ import { clamp, damp, dampAngle, lerp, spring, wrap } from './util.js';
 export function createCam(G) {
   const { THREE, camera } = G, V = THREE.Vector3, focus = new V(), eye = new V(), look = new V(), tmp = new V(), Y = { x: 0, v: 0 };
   const c = {
-    mode: 'third', yaw: 0, pitch: 0.24, dist: 4.3, isoYaw: Math.PI / 4, isoPitch: 0.78, isoDist: 27, focus, inside: null, lookT: 9, shakeA: 0, view: null, shots: [], orbit: { yaw: 0, pitch: 0.25, t: 9 }, fov: 50, blendT: 1, arm: 4.3, cut: null, bank: 0,
+    mode: 'third', free: 0, yaw: 0, pitch: 0.24, dist: 4.3, isoYaw: Math.PI / 4, isoPitch: 0.78, isoDist: 27, focus, inside: null, lookT: 9, shakeA: 0, view: null, shots: [], orbit: { yaw: 0, pitch: 0.25, t: 9 }, fov: 50, blendT: 1, arm: 4.3, cut: null, bank: 0,
     setMode(m) { if (m === c.mode) return; if (m === 'third') { c.yaw = G.player.yaw; c.pitch = 0.26; } c.mode = m; c.glide(0.85); G.bus.emit('mode', { mode: m }); G.save?.set('cam', m); },
     toggle() { c.setMode(c.mode === 'iso' ? 'third' : 'iso'); },
     /** start a smooth transition from whatever is on screen now */
@@ -72,7 +72,7 @@ export function createCam(G) {
     if (c.blendT < 1) { c.blendT = Math.min(1, c.blendT + dt / from.T); const s = c.blendT, e = s * s * s * (s * (6 * s - 15) + 10); camera.position.lerpVectors(from.eye, eye, e); camera.quaternion.slerpQuaternions(from.q, q1, e); camera.fov = lerp(from.fov, fov, e); }
     else { camera.position.copy(eye); camera.quaternion.copy(q1); camera.fov = first ? fov : damp(camera.fov, fov, 7, dt); }
     if (c.shakeA > 0.002) { const s = c.shakeA * c.shakeA; camera.position.x += Math.sin(t * 61) * 0.09 * s; camera.position.y += Math.sin(t * 77 + 1) * 0.11 * s; camera.rotateZ(Math.sin(t * 53) * 0.018 * s); c.shakeA = damp(c.shakeA, 0, 5.5, dt); } if (Math.abs(c.bank) > 1e-4) camera.rotateZ(c.bank);
-    G.viewClear = c.view || shot && !shot.crowd ? (clr.a = camera.position, clr.b = look, clr) : null; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); first = false; c.eye = camera.position;
+    G.viewClear = c.free ? null : c.view || shot && !shot.crowd ? (clr.a = camera.position, clr.b = look, clr) : null; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); first = false; c.eye = camera.position;
   }
   return c;
 }

@@ -38,7 +38,7 @@ export async function createLife(G) {
     update(dt) {
       gowns(dt); pets.update(dt);
       const S = G.sim, A = S?.people; if (A) {
-        if (dressed < (S.info?.people?.length || 0)) dress(); const n = Math.min(S.nPeople || 0, dressed), P = G.player?.pos, inside = G.player?.room, cx = G.camera.position.x, cz = G.camera.position.z; glance -= dt; near.length = 0; const vc = G.viewClear, blocks = (x, y, z) => { const a = vc.a, b = vc.b, dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = dx * dx + dz * dz || 1e-6; const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l)); const h = a.y + dy * t; return Math.hypot(a.x + dx * t - x, a.z + dz * t - z) < (vc.r || 0.5) && h > y - 0.3 && h < y + 2.1; };
+        if (dressed < (S.info?.people?.length || 0)) dress(); const n = Math.min(S.nPeople || 0, dressed), P = G.player?.pos, inside = !G.cam?.free && G.player?.room, cx = G.camera.position.x, cz = G.camera.position.z; glance -= dt; near.length = 0; const vc = G.viewClear, blocks = (x, y, z) => { const a = vc.a, b = vc.b, dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l = dx * dx + dz * dz || 1e-6; const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / l)); const h = a.y + dy * t; return Math.hypot(a.x + dx * t - x, a.z + dz * t - z) < (vc.r || 0.5) && h > y - 0.3 && h < y + 2.1; };
         for (let i = 0; i < n; i++) {
           const o = i * 12; if (!A[o + 8]) { crowd.hide(i); continue; } const x = A[o], y = A[o + 1], z = A[o + 2]; if (A[o + 9] > 0 && !inside && (x - cx) ** 2 + (z - cz) ** 2 > 4900) { crowd.hide(i); continue; }
           if (vc && !talkers.has(i) && blocks(x, y, z)) { crowd.hide(i); continue; } const act = life.acting.get(i), p = crowd.set(i, x, y, z, A[o + 3], act && A[o + 4] < 0.2 ? act.anim : A[o + 5] | 0, A[o + 4], act ? act.prop : A[o + 6] | 0, A[o + 7]); const t = talkers.get(i); if (t) { p.look = t; p.hero = true; continue; }
@@ -48,7 +48,7 @@ export async function createLife(G) {
       }
       const P = G.player?.pos; if (P) { eye.x = P.x; eye.y = P.y + 1.5; eye.z = P.z; }
       { const h = G.clock.min / 60, dark = h < 5 || h > 21 ? 1 : h < 7 ? (7 - h) / 2 : h > 18 ? (h - 18) / 3 : 0, f = dark * (G.player?.room && !G.player.room.startsWith?.('roof') ? 0.10 : 0.20) + (life.glow || 0); crowd.fill.set(f * 1.05, f * 0.84, f * 0.62); }
-      if (!life.seen && G.world?.sees) { life.seen = 1; crowd.sees = (x, y, z) => G.world.sees(x, y, z, 0.5, 1.9); } crowd.update(dt, G.camera, G.cam?.focus);
+      if (!life.seen && G.world?.sees) { life.seen = 1; crowd.sees = (x, y, z) => G.world.sees(x, y, z, 0.5, 1.9); } crowd.update(dt, G.camera, G.cam?.focus, G.cam?.free ? 620 : 160);
     },
   };
   const eye = { x: 0, y: 0, z: 0 }; void THREE; void animId;

@@ -82,7 +82,7 @@ export async function createWorld(G) {
   function sunJobs(hour) { sky.hour(hour, true); const map = sky.farMap, c = map.cam; c.position.copy(U.uSunDir.value).multiplyScalar(560); c.position.y += 15; c.lookAt(0, 15, 0); map.begin(q.far); mega.select(farSel, p => (p.cast === 1 || p.cast === 3) && p.hi === undefined && !p.inner); jobs.push(...slices(farSel, farScene, map), { t: 0, f: () => map.end() }); nearJobs(); }
   function runJobs(all) { let t = 0; while (jobs.length && (all || t === 0 || t + jobs[0].t <= CH * 1.1)) { const j = jobs.shift(); j.f(); t += j.t; } }
   function shadows(hour) {
-    const d2 = (focus.x - shAt.x) ** 2 + (focus.z - shAt.z) ** 2 + (focus.y - shAt.y) ** 2, lost = d2 > (q.r * 0.9) ** 2; if (lost) { jobs.length = 0; nearBusy = false; sunJobs(hour); sunT = q.every; runJobs(true); return; }
+    const d2 = (focus.x - shAt.x) ** 2 + (focus.z - shAt.z) ** 2 + (focus.y - shAt.y) ** 2, lost = d2 > (G.cam?.free && shAt.x < 1e8 ? 1e9 : (q.r * 0.9) ** 2); if (lost) { jobs.length = 0; nearBusy = false; sunJobs(hour); sunT = q.every; runJobs(true); return; }
     if (!jobs.length) { if (sunT <= 0) { sunJobs(hour); sunT = q.every; } else if (nearDirty || d2 > (q.r * 0.26) ** 2) { nearDirty = false; nearJobs(); } } runJobs(false);
   }
   let nearDirty = false;
@@ -104,15 +104,16 @@ export async function createWorld(G) {
       if (inRoom) { const R = inRoom, w = R.x1 - R.x0, d = R.z1 - R.z0, H = R.y1 - R.y0; U.uRmB.value.set(R.x1, R.y1, R.z1, 1); if (H < 5.2) { U.uRmA.value.set(R.x0, R.y0, R.z0, 5.5); U.uRmC.value.set(Math.max(1, Math.round(w / 4.5)), Math.max(1, Math.round(d / 4.5)), R.y1 - 0.7, 0.95); } else if (H < 8.2) { U.uRmA.value.set(R.x0, R.y0, R.z0, 16); U.uRmC.value.set(Math.max(1, Math.round(w / 6.6)), Math.max(1, Math.round(d / 5.6)), R.y1 - 2, 0.95); } else { U.uRmA.value.set(R.x0, R.y0, R.z0, 95); U.uRmC.value.set(1, 1, R.y1 - 4.2, 1.25); } } else U.uRmB.value.w = 0;
       const o0 = own; own = inRoom ? inRoom.b : null; if (own !== o0) nearDirty = true; sealed = !!(inRoom && !iso && closed.has(inRoom.id));
       const want = inRoom && iso ? 1 : 0; cutK += Math.sign(want - cutK) * Math.min(Math.abs(want - cutK), dt * 4); U.uCutY.value.z = cutK * 1.02; U.uPivot.value.copy(focus);
-      const thru = !iso && G.cam?.through ? 1 : 0, cone = iso || thru ? 1 : 0; coneK += Math.sign(cone - coneK) * Math.min(Math.abs(cone - coneK), dt * (iso ? 3 : thru ? 30 : 6)); U.uCone.value = coneK;
+      const thru = !iso && !G.cam?.free && G.cam?.through ? 1 : 0, cone = iso || thru ? 1 : 0; coneK += Math.sign(cone - coneK) * Math.min(Math.abs(cone - coneK), dt * (iso ? 3 : thru ? 30 : 6)); U.uCone.value = coneK;
       W.cut = cutK; W.cutRoom = cutRoom; for (const p of parts) p.update?.(dt, focus, q);
     },
     render() {
-      camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); renderer.info.reset(); const c = camera.position, f = focus, iso = G.cam?.mode === 'iso', inside = !!G.cam?.inside; v.set(c.x - f.x, 0, c.z - f.z).normalize(); U.uCamH.value.set(v.x, v.z);
+      camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); renderer.info.reset(); const c = camera.position, f = focus, free = G.cam?.free || 0, iso = !free && G.cam?.mode === 'iso', inside = !!G.cam?.inside; v.set(c.x - f.x, 0, c.z - f.z).normalize(); U.uCamH.value.set(v.x, v.z);
+      if (free) U.uPivot.value.copy(f).sub(c).setLength(0.5).add(c); // from above no tree has to give way
       shadows(W.hour ?? 10);
       const st = renderer.info.render.triangles, sc = renderer.info.render.calls, zoom = q.zoom = Math.tan(camera.fov * Math.PI / 360) / 0.4663, dist = c.distanceTo(f), t0 = performance.now(); view.set(camera);
       if (cutK > 0.01 || coneK > 0.01) horizon.on = false; else horizon.build(c.x, c.y, c.z, occluders);
-      const K = q.k, need = cutK > 0.001 || coneK > 0.001 || blocked(c, f); if (need !== cutting) { cutting = need; main.material = need ? matCut : matPlain; for (const m of movers) m.mesh.material = need ? movCut : movPlain; }
+      const K = q.k, need = cutK > 0.001 || coneK > 0.001 || !free && blocked(c, f); if (need !== cutting) { cutting = need; main.material = need ? matCut : matPlain; for (const m of movers) m.mesh.material = need ? movCut : movPlain; }
       mega.select(main, p => {
         if (p.inner) return roomSeen(p, c, iso) && view.box(p); if (sealed || p.own && p.own === own && closed.has(cutRoom?.id) && !iso) return false;
         const h = p.hi ?? p.lo; if (h !== undefined) { if (p.hi !== undefined) { const d = boxD(p, c.x, c.y, c.z) * zoom; isHi[h] = d < q.hi + (isHi[h] ? 3 : 0) ? 1 : 0; if (!isHi[h]) return false; } else if (isHi[h]) return false; }
@@ -121,8 +122,8 @@ export async function createWorld(G) {
         return view.box(p) && (p.open || horizon.sees(p));
       });
       for (const m of movers) m.mov.select(m.mesh, p => { const d = boxD(p, c.x, c.y, c.z) * zoom; return m.ok(p, d / K) && (!sealed || (p.door?.d.b ?? p.lift?.b) === own) && view.box(p) && horizon.sees(p); });
-      trees.update(camera, zoom, horizon, q, sealed); { const f = wx.fog, r = wx.rain; U.uFog.value.x = 120 * (1 - f * 0.96) * (1 - r * 0.6); U.uFog.value.y = 900 - 740 * f - 380 * r * (1 - f); } sky.near(f, Math.min(q.r, Math.max(inside ? 12 : 22, dist * 0.8)), q.sh);
-      for (const p of parts) p.render?.(camera, f, q); W.pickMs = performance.now() - t0; renderer.shadowMap.autoUpdate = true; post.render(scene, camera, dist, iso ? Math.max(9, dist * 0.42) : 400, inside ? 1 : iso ? 0 : 0.6, null);
+      trees.update(camera, zoom, horizon, q, sealed); { const f = wx.fog, r = wx.rain; U.uFog.value.x = 120 * (1 - f * 0.96) * (1 - r * 0.6); U.uFog.value.y = 900 - 740 * f - 380 * r * (1 - f); if (free) { U.uFog.value.x += 60 + free * 0.5; U.uFog.value.y += 150 + free * 0.6; } } sky.near(f, Math.min(q.r, Math.max(inside ? 12 : 22, dist * 0.8)), q.sh);
+      for (const p of parts) p.render?.(camera, f, q); W.pickMs = performance.now() - t0; renderer.shadowMap.autoUpdate = true; post.render(scene, camera, dist, free ? 4000 : iso ? Math.max(9, dist * 0.42) : 400, inside ? 1 : iso ? 0 : 0.6, null);
       W.stats = { calls: renderer.info.render.calls - sc, tris: renderer.info.render.triangles - st, once: { calls: sc, tris: Math.round(st) }, pickMs: +W.pickMs.toFixed(2) };
     },
     /** first floor or ground under a ray that the cutaway leaves visible */

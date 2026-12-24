@@ -137,14 +137,14 @@ diffuseColor.rgb = ppc;`)
     const at = j * BW * 4; place(p.loc, root, bones, at); for (let c = 0; c < 8; c++) bones[at + NB * 12 + c] = p.F[c];
   }
   /** dt seconds; camera decides detail; focus = the point shadows are about */
-  function update(dt, camera, focus) {
+  function update(dt, camera, focus, reach = 160) {
     clock += dt; frame++; built = 0; camera.updateMatrixWorld(); pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm); const e = camera.matrixWorld.elements, cx = e[12], cy = e[13], cz = e[14], zoom = camera.isPerspectiveCamera ? Math.tan(camera.fov * Math.PI / 360) * 2 : 0.05, fx = focus ? focus.x : cx, fz = focus ? focus.z : cz;
     tiny.n = ghosts.n = 0; counts.hero = counts.near = counts.far = counts.tiny = counts.posed = 0; close.length = 0; let nv = slots.length;
     for (let i = 0; i < max; i++) {
       const p = P[i]; if (!p || !p.on || !p.lookData) continue; if (p.m) { const m = p.m.matrixWorld.elements; p.x = m[12]; p.y = m[13]; p.z = m[14]; p.yaw = Math.atan2(m[8], m[10]); }
-      const D = Math.hypot(p.x - cx, p.y + 1 - cy, p.z - cz), d = D * zoom; sph.center.set(p.x, p.y + 0.9, p.z); let seen = D < 160 && frustum.intersectsSphere(sph); if (seen && !p.hero && sees && !sees(p.x, p.y, p.z)) seen = false; const sh = Math.hypot(p.x - fx, p.z - fz) < 25 && (seen || frustumNear(p, 9));
+      const D = Math.hypot(p.x - cx, p.y + 1 - cy, p.z - cz), d = D * zoom; sph.center.set(p.x, p.y + 0.9, p.z); let seen = D < reach && frustum.intersectsSphere(sph); if (seen && !p.hero && sees && !sees(p.x, p.y, p.z)) seen = false; const sh = Math.hypot(p.x - fx, p.z - fz) < 25 && (seen || frustumNear(p, 9));
       p.acc = (p.acc || 0) + dt; if (!seen && !sh && !p.onStep) { p.t += dt; continue; }
-      const skip = p.hero ? 1 : d < 12 ? 1 : d < 30 ? 2 : 3; p.d = d - (p.slot >= 0 ? 0.8 : 0) - (p.hero ? 100 : 0);
+      const skip = p.hero ? 1 : d < 12 ? 1 : d < 30 ? 2 : d < 90 ? 3 : 6; p.d = d - (p.slot >= 0 ? 0.8 : 0) - (p.hero ? 100 : 0);
       if (p.lastDraw < frame - 6 || (frame + i) % skip === 0 || p.mix < 1 && d < 25) { const h = Math.min(p.acc, 0.1); p.acc = 0; animate(p, h); counts.posed++; if (d < REACH[1] || p.talking || p.hero) face(p, h); else { const F = p.F; F[0] = p.anim === ANIM.sleep ? 1 : 0; F[1] = 0.25; F[2] = 0; F[3] = p.prop; } const M = solve(p.pose, p.body, p.prop, p.loc, 0); p.after?.(M); }
       p.lastDraw = frame; p.sh = sh; if (seen && (d < REACH[2] * detail || p.hero)) close.push(p); else if (seen || sh) { const j = nv++; write(p, j); if (seen) { add(tiny, i, j); counts.tiny++; } if (sh) add(ghosts, i, j); }
     }
